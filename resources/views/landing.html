@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Blindtest</title>
+        <meta name="csrf-token" content="{{ csrf_token() }}">
+        {{ vite("resources/css/app.scss") }}
+    </head>
+    <body class="bg-light">
+		<div class="container mt-5 vh-100">
+			<div class="row h-100 justify-content-center align-items-center">
+				<div class="col-md-4">
+					<form action="/chat/login" method="POST">
+						{{ csrf_field() }}
+						<div class="input-group rounded shadow-lg">
+							<input type="text" class="form-control form-control-lg" name="username" aria-label="Nickname" value="{{ old('username', '') }}" minlength="2" maxlength="12" placeholder="Enter your firstname" autofocus required>
+							<button aria-label="Join Blindtest" type="submit" class="btn btn-primary btn-lg">
+								<span class="fa fa-arrow-right"></span>
+							</button>
+						</div>
+					    {% if error("username") %}
+                        <p class="text-danger mt-2" role="alert">{{ error("username") }}</p>
+                    {% endif %}
+                </form>
+				</div>
+			</div>
+		</div>
+    </body>
+</html>
