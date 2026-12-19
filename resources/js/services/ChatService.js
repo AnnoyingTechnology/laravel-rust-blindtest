@@ -19,4 +19,15 @@ export class ChatService {
             data: { uuid, emoji }
         });
     }
+
+    // Changes the room's settings for every player. As JSON, an empty list of genres still arrives.
+    updateSettings(settings) {
+        return $.ajax({
+            type: 'POST',
+            url: '/chat/settings',
+            contentType: 'application/json',
+            dataType: 'json',
+            data: JSON.stringify(settings)
+        });
+    }
 }

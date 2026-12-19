@@ -5,7 +5,7 @@ use laravel::view::View;
 
 use crate::chat::Emoji;
 use crate::config::Echo;
-use crate::models::{Player, Track};
+use crate::models::{Player, RoomSettings, Track};
 
 pub async fn show(player: Authenticated<Player>, echo: Section<Echo>) -> laravel::Result<View> {
     let track = Track::current().await?;
@@ -20,7 +20,10 @@ pub async fn show(player: Authenticated<Player>, echo: Section<Echo>) -> laravel
         .filter(|track| track.is_artwork_shown != 0)
         .map(|track| super::artwork::signed_url(track.id))
         .transpose()?;
+    // The settings panel offers the library's popular genres and a period within its years.
     let genres = Track::popular_genres().await?;
+    let years = Track::years().await?;
+    let settings = RoomSettings::current().await?.shown(years);
     let scores = Player::leaderboard().await?;
     // Each browser highlights its own player's reactions.
     let username = &player.username;
@@ -33,6 +36,9 @@ pub async fn show(player: Authenticated<Player>, echo: Section<Echo>) -> laravel
     let reverb_endpoint = echo.url.clone().unwrap_or(publish_endpoint);
     Ok(view(
         "chat",
-        data! { url, revealed, artwork, genres, scores, username, reactions, reverb_key, reverb_endpoint },
+        data! {
+            url, revealed, artwork, genres, years, settings, scores, username, reactions, reverb_key,
+            reverb_endpoint,
+        },
     ))
 }

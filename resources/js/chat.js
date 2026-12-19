@@ -5,6 +5,7 @@ import { TrackHandler } from './handlers/TrackHandler';
 import { UserHandler } from './handlers/UserHandler';
 import { ScoreHandler } from './handlers/ScoreHandler';
 import { ReactionHandler } from './handlers/ReactionHandler';
+import { SettingsHandler } from './handlers/SettingsHandler';
 import { ChatService } from './services/ChatService';
 
 // Configure CSRF
@@ -23,6 +24,7 @@ class ChatApplication {
         this.scoreHandler = new ScoreHandler();
         this.reactionHandler = new ReactionHandler();
         this.chatService = new ChatService();
+        this.settingsHandler = new SettingsHandler(this.chatService, (error, fallback) => this.showError(error, fallback));
     }
 
     initialize() {
@@ -30,6 +32,7 @@ class ChatApplication {
         this.setupInputHandler();
         this.setupButtonHandlers();
         this.setupReactionHandlers();
+        this.settingsHandler.setup();
         this.trackHandler.setupAudio();
         this.playerHandler.setupProgress();
     }
@@ -60,6 +63,7 @@ class ChatApplication {
                 this.playerHandler.handleTrackFound(e);
             })
             .listen('.room.notice', ({ message }) => { document.getElementById('status').textContent = message; })
+            .listen('.room.settings', (e) => this.settingsHandler.handleSettings(e))
             .listen('.scores.reset', (e) => this.scoreHandler.handleScoresReset(e))
             .listen('.scores.increase', (e) => this.scoreHandler.handleScoreIncrease(e))
             .listen('.line.reactions', (e) => this.reactionHandler.handleReactions(e));

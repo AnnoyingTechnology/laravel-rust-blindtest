@@ -6,6 +6,8 @@ use laravel::db;
 use laravel::model::model;
 use serde::Serialize;
 
+use super::RoomSettings;
+
 #[model]
 pub struct Track {
     pub id: i64,
@@ -50,6 +52,8 @@ impl Track {
         Self::query().filter(Self::is_current.eq(1)).first().await
     }
 
+    /// Starts a round with a random track matching every filter of `/next <genre> <year>`: a genre
+    /// matches part of the track's genre, and a year its decade. When no track matches, any track.
     pub async fn next(filters: &[&str]) -> laravel::Result<Option<i64>> {
         let mut query = Self::query();
         for filter in filters {
@@ -66,6 +70,32 @@ impl Track {
         if track.is_none() && !filters.is_empty() {
             track = Self::query().order_by(db::random()).first().await?;
         }
+        Self::start(track).await
+    }
+
+    /// Starts a round with a random track the room's settings allow: of a selected genre, matched
+    /// as `/next <genre>` matches, and from the chosen period. `None` when no track fits.
+    pub async fn next_allowed(settings: &RoomSettings) -> laravel::Result<Option<i64>> {
+        let genres = settings
+            .genres
+            .iter()
+            .map(|genre| Self::genre.contains(genre));
+        let period = settings.narrowed_period(Self::years().await?);
+        let track = Self::query()
+            .when(!settings.genres.is_empty(), |query| {
+                query.filter(db::any(genres))
+            })
+            .when_some(period, |query, (from, to)| {
+                query.filter(Self::year.between(from, to))
+            })
+            .order_by(db::random())
+            .first()
+            .await?;
+        Self::start(track).await
+    }
+
+    /// Makes the track the current one, in a fresh round.
+    async fn start(track: Option<Self>) -> laravel::Result<Option<i64>> {
         let Some(track) = track else { return Ok(None) };
         let id = track.id;
         db::query!(
@@ -81,6 +111,14 @@ impl Track {
         Ok(Some(id))
     }
 
+    /// The library's earliest and latest years, or `None` when no track has a year.
+    pub async fn years() -> laravel::Result<Option<(i64, i64)>> {
+        let earliest = Self::query().min(Self::year).await?;
+        let latest = Self::query().max(Self::year).await?;
+        Ok(earliest.zip(latest))
+    }
+
+    /// The 15 words most frequent in the library's genres, such as "house" for "Deep House".
     pub async fn popular_genres() -> laravel::Result<Vec<String>> {
         let rows = db::query!("SELECT genre FROM tracks WHERE genre IS NOT NULL")
             .select_as::<String>()

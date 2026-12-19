@@ -136,3 +136,63 @@ h1 {
 	--bs-btn-padding-x: .5rem;
 	--bs-btn-padding-y: 0;
 }
+
+// The room settings in effect, beside the commands. A long list ends in an ellipsis, and the whole
+// list shows on hover.
+.settings-summary {
+	max-width: 24rem;
+}
+
+// The period slider: two range inputs on one track, so each handle is a native input with its own
+// label and keys. Only the handles take the pointer, so each input lets the other's handle through.
+// chat.js keeps the handles from crossing, and sets --from and --to, each handle's position from 0
+// to 1, to highlight the chosen years between them.
+.period-slider {
+	$from: calc($form-range-thumb-width / 2 + (100% - $form-range-thumb-width) * var(--from, 0));
+	$to: calc($form-range-thumb-width / 2 + (100% - $form-range-thumb-width) * var(--to, 1));
+
+	position: relative;
+	width: 16rem;
+	height: add($form-range-thumb-height, $form-range-thumb-focus-box-shadow-width * 2);
+
+	&::before {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 0;
+		right: 0;
+		height: $form-range-track-height;
+		transform: translateY(-50%);
+		border-radius: $form-range-track-border-radius;
+		background: linear-gradient(to right,
+			$form-range-track-bg $from, $form-range-thumb-bg $from,
+			$form-range-thumb-bg $to, $form-range-track-bg $to);
+	}
+
+	.form-range {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+
+		&::-webkit-slider-runnable-track {
+			background: transparent;
+		}
+
+		&::-moz-range-track {
+			background: transparent;
+		}
+
+		&::-webkit-slider-thumb {
+			pointer-events: auto;
+		}
+
+		&::-moz-range-thumb {
+			pointer-events: auto;
+		}
+	}
+
+	// Where both handles meet, the one on top is the one that can still move.
+	.on-top {
+		z-index: 1;
+	}
+}

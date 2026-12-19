@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use crate::chat::ChatLog;
 use crate::http::handlers::{artwork, tracks};
-use crate::models::{Player, Track};
+use crate::models::{Player, RoomSettings, Track};
 
 /// What a clue, `/clue` or `/artwork`, takes off the round's score multiplier.
 const CLUE_COST: f64 = 0.25;
@@ -58,8 +58,15 @@ pub async fn play(message: &str, player: &Player, uuid: Uuid) -> laravel::Result
         let mut words = message.split_whitespace();
         if words.next() == Some("/next") {
             let filters: Vec<_> = words.collect();
-            return Ok(match Track::next(&filters).await? {
+            // A plain /next draws from the room's settings, and /next with filters ignores them.
+            let track = if filters.is_empty() {
+                Track::next_allowed(&RoomSettings::current().await?).await?
+            } else {
+                Track::next(&filters).await?
+            };
+            return Ok(match track {
                 Some(id) => vec![RoomEvent::Line("track.new", json!({ "id": id, "url": tracks::signed_url(id)? }))],
+                None if Track::query().exists().await? => vec![RoomEvent::Update("room.notice", json!({ "message": "No track matches the room's settings." }))],
                 None => vec![RoomEvent::Update("room.notice", json!({ "message": "No tracks available. Run music:scan." }))],
             });
         }

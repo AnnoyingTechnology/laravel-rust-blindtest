@@ -6,7 +6,7 @@ use laravel::console::{Console, command};
 use laravel::db;
 use regex::Regex;
 
-use crate::models::Track;
+use crate::models::{RoomSettings, Track};
 
 pub fn music_path() -> PathBuf {
     laravel::config().app.storage_path("app/music")
@@ -21,7 +21,7 @@ struct Song {
     genre: Option<String>,
 }
 
-/// Index the ID3 tags in storage/app/music and start a round.
+/// Index the ID3 tags in storage/app/music, reset the room's settings, and start a round.
 #[command("music:scan")]
 async fn scan(#[arg(long)] demo: bool, console: &mut Console) -> laravel::Result<()> {
     let directory = music_path();
@@ -57,6 +57,8 @@ async fn scan(#[arg(long)] demo: bool, console: &mut Console) -> laravel::Result
                 VALUES ({file}, {name}, {artist}, {remix}, {year}, {genre}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
                 .insert().await?;
         }
+        // The settings chose among the previous library's genres and years.
+        RoomSettings::reset().await?;
         Track::next(&[]).await?;
         Ok(())
     }).await?;

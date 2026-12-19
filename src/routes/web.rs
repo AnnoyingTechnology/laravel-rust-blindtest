@@ -2,7 +2,7 @@ use laravel::auth::Authenticate;
 use laravel::http::middleware::{Throttle, ValidateSignature};
 use laravel::prelude::*;
 
-use crate::http::handlers::{artwork, login, messages, reactions, room, tracks};
+use crate::http::handlers::{artwork, login, messages, reactions, room, settings, tracks};
 use crate::http::middleware::mark_player_active;
 
 pub fn routes(route: &mut Router) {
@@ -20,6 +20,9 @@ pub fn routes(route: &mut Router) {
             route
                 .post("/chat/react", reactions::toggle)
                 .middleware(Throttle::per_minute(60).bucket("reactions"));
+            route
+                .post("/chat/settings", settings::update)
+                .middleware(Throttle::per_minute(30).bucket("settings"));
             route
                 .get("/track/{id}", tracks::show)
                 .middleware(ValidateSignature)

@@ -103,63 +103,108 @@
 
             </div>
 
-            <div class="btn-group btn-group-sm mt-4 w-100">
+            {# The commands, the room's settings in effect, and the button that shows the settings. #}
+            <div class="d-flex align-items-center gap-3 mt-4">
 
-                {% for genre in genres %}
+                <div class="btn-group btn-group-sm flex-grow-1">
+
                     <button
-                    class="command btn btn-outline-secondary"
+                    class="btn btn-outline-light command"
                     type="button"
-                    style="font-size: 50%"
-                    data-command="/next {{ genre }}">
-                        {{ genre }}
+                    data-command="/next"
+                    title="pulls a new random track that fits the room settings">
+                        /next
                     </button>
 
-                {% endfor %}
+                    <button
+                    class="btn btn-outline-light command"
+                    data-command="/ff"
+                    title="fast forwards in the track by 30sec">
+                        /ff
+                    </button>
+
+                    <button
+                    class="btn btn-outline-light command"
+                    data-command="/clue"
+                    title="Discloses random letters but lowers scorable points">
+                        /clue
+                    </button>
+
+                    <button
+                    class="btn btn-outline-light command"
+                    data-command="/artwork"
+                    title="Shows the cover art but lowers scorable points">
+                        /artwork
+                    </button>
+
+                    <button
+                    class="btn btn-outline-info command"
+                    data-command="/giveup"
+                    title="shows track info and rejects new answers">
+                        /giveup
+                    </button>
+
+                    <button
+                    class="btn btn-outline-warning command"
+                    data-command="/reset"
+                    title="Resets the scores of all users">
+                        /reset
+                    </button>
+
+                </div>
+
+                {# Shown to everyone while the settings narrow what /next draws. #}
+                <span id="settingsSummary" class="settings-summary text-info text-truncate" title="{{ settings.summary or '' }}"{% if not settings.summary %} hidden{% endif %}>{{ settings.summary or '' }}</span>
 
                 <button
-                class="btn btn-outline-light command"
+                id="settingsToggle"
+                class="btn btn-sm btn-outline-light"
                 type="button"
-                data-command="/next"
-                data-toggle="tooltip"
-                title="pulls a new random track">
-                    /next
+                data-bs-toggle="collapse"
+                data-bs-target="#settings"
+                aria-expanded="false"
+                aria-controls="settings"
+                title="Room settings">
+                    <span class="fa fa-gear" aria-hidden="true"></span>
+                    <span class="visually-hidden">Room settings</span>
                 </button>
 
-                <button
-                class="btn btn-outline-light command"
-                data-command="/ff"
-                title="fast forwards in the track by 30sec">
-                    /ff
-                </button>
+            </div>
 
-                <button
-                class="btn btn-outline-light command"
-                data-command="/clue"
-                title="Discloses random letters but lowers scorable points">
-                    /clue
-                </button>
+            {# The room settings, which every player shares: the tracks a plain /next draws. Each
+               change goes to the room, which shows it to everyone. #}
+            <div id="settings" class="collapse">
+                <div class="d-flex flex-wrap align-items-center column-gap-4 row-gap-3 bg-dark rounded-3 p-3 mt-3">
 
-                <button
-                class="btn btn-outline-light command"
-                data-command="/artwork"
-                title="Shows the cover art but lowers scorable points">
-                    /artwork
-                </button>
+                    {% if genres %}
+                        <fieldset class="flex-grow-1">
+                            <legend class="fs-6 mb-2">Genres <span class="small text-secondary">none selected plays them all</span></legend>
+                            <div class="d-flex flex-wrap gap-1">
+                                {% for genre in genres %}
+                                    <input type="checkbox" class="btn-check" id="genre{{ loop.index }}" name="genres" value="{{ genre }}" autocomplete="off"{% if genre in settings.genres %} checked{% endif %}>
+                                    <label class="btn btn-sm btn-outline-secondary text-capitalize" for="genre{{ loop.index }}">{{ genre }}</label>
+                                {% endfor %}
+                            </div>
+                        </fieldset>
+                    {% endif %}
 
-                <button
-                class="btn btn-outline-info command"
-                data-command="/giveup"
-                title="shows track info and rejects new answers">
-                    /giveup
-                </button>
+                    {# Two range inputs on one track, a handle each, between the library's earliest
+                       and latest years. #}
+                    {% if years %}
+                        <fieldset>
+                            <legend class="fs-6 mb-2">Period <output id="periodYears" class="small text-secondary" for="fromYear toYear"></output></legend>
+                            <div class="period-slider">
+                                <label class="visually-hidden" for="fromYear">From</label>
+                                <input type="range" id="fromYear" class="form-range" min="{{ years[0] }}" max="{{ years[1] }}" value="{{ settings.from_year }}">
+                                <label class="visually-hidden" for="toYear">To</label>
+                                <input type="range" id="toYear" class="form-range" min="{{ years[0] }}" max="{{ years[1] }}" value="{{ settings.to_year }}">
+                            </div>
+                        </fieldset>
+                    {% endif %}
 
-                <button
-                class="btn btn-outline-warning command"
-                data-command="/reset"
-                title="Resets the scores of all users">
-                    /reset
-                </button>
+                    <button id="resetSettings" class="btn btn-sm btn-outline-warning" type="button">Reset</button>
 
+                </div>
             </div>
 
         </div>
