@@ -42,7 +42,7 @@ export class ScoreHandler {
         const players = [...this.players.values()]
             .sort((a, b) => score(b) - score(a) || a.username.localeCompare(b.username));
         document.getElementById('scoreboard').replaceChildren(...players.map(player => DOMHelper.createElement(
-            'span', ['badge'], null, `${player.username} · ${Number(score(player).toFixed(2))}`, ['color:' + player.color]
+            'span', ['badge', 'px-0'], null, `${player.username} · ${Number(score(player).toFixed(2))}`, ['color:' + player.color]
         )));
     }
 }

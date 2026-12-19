@@ -26,6 +26,14 @@
                     </p>
                 </div>
 
+                {# Between the title and the player: who is in the room, and the room's latest notice. #}
+                <div class="flex-grow-1 align-self-center d-flex flex-column align-items-start gap-1 overflow-hidden">
+                    {# Filled by the browser with the players in the room, as the presence channel reports them. #}
+                    <div id="scoreboard" class="d-flex flex-wrap column-gap-3" aria-label="Players in the room and their scores" data-scores='{{ scores|tojson }}'></div>
+                    <p id="status" class="mb-0" role="status">{% if not url %}No track is playing. Use /next after indexing music.{% endif %}</p>
+                    <button id="enableAudio" class="btn btn-sm btn-outline-light" type="button" hidden>Enable audio</button>
+                </div>
+
                 <div id="player" class="ms-auto d-flex align-items-center gap-3 bg-dark rounded-3 p-2 pe-3" aria-label="Now playing">
 
                     <div id="playerArtwork" class="player-artwork rounded-2 d-flex align-items-center justify-content-center text-secondary">
@@ -83,11 +91,6 @@
                     {% endfor %}
                 </div>
             </template>
-
-            {# Filled by the browser with the players in the room, as the presence channel reports them. #}
-            <div id="scoreboard" class="d-flex flex-wrap gap-2" aria-label="Players in the room and their scores" data-scores='{{ scores|tojson }}'></div>
-            <p id="status" class="mt-2 mb-0" role="status">{% if not url %}No track is playing. Use /next after indexing music.{% endif %}</p>
-            <button id="enableAudio" class="btn btn-outline-light mt-2 align-self-start" type="button" hidden>Enable audio</button>
 
             <div class="input-group input-group-lg mt-4">
 
