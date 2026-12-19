@@ -53,6 +53,10 @@ Set `APP_URL` to the HTTP origin browsers use, `SERVER_HOST` and `REVERB_SERVER_
 
 Nicknames are claimable and the room’s broadcast channel is public, as in the original. The audio endpoint sends the original MP3 bytes, including any embedded tags. The app is designed for trusted groups.
 
+## Run behind a reverse proxy
+
+When nginx or another proxy terminates TLS in front of the game, set `TRUSTED_PROXIES` to the addresses or networks of every proxy a request passes through, comma-separated, such as `127.0.0.1` for an nginx on the same host. The game then believes their `X-Forwarded-*` headers, so track links use `https://` and rate limits count each player rather than the proxy. Set `REVERB_HOST`, `REVERB_PORT` and `REVERB_SCHEME` to the public address, and have the proxy forward paths under `/app` to Reverb: browsers connect to `/app` and the game publishes events to `/apps`.
+
 ## Bring an existing library across
 
 With the PHP app quiesced, take a SQLite backup and place the backup at `storage/app/blindtest.sqlite` before the first `migrate`. Copy the referenced MP3s to `storage/app/music/`. Migration preserves track IDs, the active round and player scores. If several tracks were marked current, it keeps the lowest ID active. Players rejoin using their existing nicknames. Keep the PHP app and its original database available for rollback.

@@ -1,3 +1,4 @@
+mod config;
 mod console;
 mod game;
 mod http;
@@ -16,6 +17,9 @@ pub fn configure() -> ApplicationBuilder {
         .with_services(|services| {
             services.instance(models::Players);
             services.instance(game::Room::default());
+        })
+        .with_middleware(|middleware, config| {
+            middleware.trust_proxies(&config.section::<config::Proxies>().trusted);
         })
         .with_auth(|auth, _| {
             auth.session::<models::Players>();
