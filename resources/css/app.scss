@@ -72,10 +72,20 @@ h1 {
 	}
 }
 
-// The page sends a placeholder, not the answer, so the blur hides nothing readable.
-.hidden-answer {
-	filter: blur(.35rem);
-	user-select: none;
+// An answer still to find shows a placeholder as wide whatever the answer, so it doesn't tell the
+// answer's length.
+#playerName .placeholder {
+	width: 9rem;
+}
+
+#playerArtist .placeholder {
+	width: 6rem;
+}
+
+// A clue shows hangman style: each hidden character as _, spaced so each reads as a slot.
+.clue {
+	font-family: var(--bs-font-monospace);
+	letter-spacing: .15em;
 }
 
 .artwork-clue {

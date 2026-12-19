@@ -1,7 +1,7 @@
 import { DOMHelper } from '../utils/DOMHelper';
 
-// The player widget: answers appear once found, the cover once revealed, and the bar follows the
-// audio without letting anyone seek.
+// The player widget: each answer shows a placeholder, then the latest clue, then the answer once
+// found. The cover shows once revealed, and the bar follows the audio without letting anyone seek.
 export class PlayerHandler {
     setupProgress() {
         const audio = document.getElementById('audioplayer');
@@ -13,7 +13,9 @@ export class PlayerHandler {
     handleNewTrack() {
         this.hideAnswer('playerName');
         this.hideAnswer('playerArtist');
-        document.getElementById('playerRemix').textContent = '';
+        const remix = document.getElementById('playerRemix');
+        remix.className = '';
+        remix.textContent = '';
         document.getElementById('playerArtwork').replaceChildren(
             DOMHelper.createElement('span', ['fa', 'fa-compact-disc', 'fa-2x'])
         );
@@ -23,6 +25,12 @@ export class PlayerHandler {
         if (e.found === 'name') this.showAnswer('playerName', e.answer);
         if (e.found === 'artist') this.showAnswer('playerArtist', e.answer);
         if (e.found === 'remix') this.showRemix(e.answer);
+    }
+
+    handleClues(e) {
+        this.showClue('playerName', e.name);
+        this.showClue('playerArtist', e.artist);
+        if (e.remix) this.showClue('playerRemix', `(${e.remix})`);
     }
 
     handleGiveUp(e) {
@@ -56,19 +64,31 @@ export class PlayerHandler {
 
     showAnswer(id, text) {
         const element = document.getElementById(id);
+        element.className = 'animate__animated animate__fadeIn';
         element.textContent = text;
-        element.classList.remove('hidden-answer');
-        element.classList.add('animate__animated', 'animate__fadeIn');
     }
 
     showRemix(text) {
-        document.getElementById('playerRemix').textContent = `(${text})`;
+        const remix = document.getElementById('playerRemix');
+        remix.className = '';
+        remix.textContent = `(${text})`;
     }
 
+    // A clue replaces the placeholder or an earlier clue, never a found answer.
+    showClue(id, text) {
+        const element = document.getElementById(id);
+        if (!element.matches('.placeholder-wave, .clue, :empty')) return;
+        element.className = 'clue';
+        element.textContent = text;
+    }
+
+    // Bootstrap's loading placeholder, labelled for screen readers.
     hideAnswer(id) {
         const element = document.getElementById(id);
-        element.textContent = element.dataset.placeholder;
-        element.classList.remove('animate__animated', 'animate__fadeIn');
-        element.classList.add('hidden-answer');
+        element.className = 'placeholder-wave';
+        element.replaceChildren(
+            DOMHelper.createElement('span', ['placeholder']),
+            DOMHelper.createElement('span', ['visually-hidden'], null, element.dataset.placeholder),
+        );
     }
 }

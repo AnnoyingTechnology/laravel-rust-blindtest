@@ -79,14 +79,15 @@ pub async fn play(message: &str, player: &Player, uuid: Uuid) -> laravel::Result
         let event = match message {
             "/ff" => RoomEvent::Update("track.fastforward", json!({})),
             "/clue" => {
+                // Each clue keeps what the earlier ones revealed, and the player shows the latest.
                 let factor = (track.scoring_factor - CLUE_COST).max(0.0);
-                db::query!("UPDATE tracks SET scoring_factor = {factor} WHERE id = {id}")
-                    .update().await?;
-                RoomEvent::Line("track.clues", json!({
-                    "name": clue(&track.name),
-                    "artist": clue(&track.artist),
-                    "remix": track.remix.as_deref().filter(|value| !value.is_empty()).map(clue),
-                }))
+                let name = clue(&track.name, track.name_clue.as_deref());
+                let artist = clue(&track.artist, track.artist_clue.as_deref());
+                let remix = track.remix.as_deref().filter(|value| !value.is_empty())
+                    .map(|remix| clue(remix, track.remix_clue.as_deref()));
+                db::query!("UPDATE tracks SET scoring_factor = {factor}, name_clue = {name},
+                    artist_clue = {artist}, remix_clue = {remix} WHERE id = {id}").update().await?;
+                RoomEvent::Line("track.clues", json!({ "name": name, "artist": artist, "remix": remix }))
             }
             "/artwork" => {
                 // The cover costs like a clue, once per round. Asking again shows it again.
@@ -246,21 +247,28 @@ fn partial_score(guess: &[&str], words: &[&str]) -> f64 {
     points / words.len() as f64
 }
 
-fn clue(text: &str) -> String {
-    let characters: Vec<_> = text.chars().collect();
-    let mut positions: Vec<_> = (0..characters.len()).collect();
-    positions.shuffle(&mut rand::rng());
-    let visible = &positions[..characters.len().div_ceil(5)];
-    characters
-        .into_iter()
+/// How a clue shows a character still hidden, hangman style.
+const HIDDEN: char = '_';
+
+/// A clue for `text`, which shows the characters `earlier`, the previous clue, showed and reveals
+/// about a fifth more of the others. Whitespace always shows.
+fn clue(text: &str, earlier: Option<&str>) -> String {
+    let earlier: Vec<char> = earlier.unwrap_or_default().chars().collect();
+    // Comparing with the answer means a stored clue can only show the answer's own characters.
+    let mut shown: Vec<bool> = text
+        .chars()
         .enumerate()
-        .map(|(index, ch)| {
-            if ch.is_whitespace() || visible.contains(&index) {
-                ch
-            } else {
-                '*'
-            }
-        })
+        .map(|(index, ch)| ch.is_whitespace() || earlier.get(index) == Some(&ch))
+        .collect();
+    let mut hidden: Vec<usize> = (0..shown.len()).filter(|&index| !shown[index]).collect();
+    hidden.shuffle(&mut rand::rng());
+    let letters = text.chars().filter(|ch| !ch.is_whitespace()).count();
+    for index in hidden.into_iter().take(letters.div_ceil(5)) {
+        shown[index] = true;
+    }
+    text.chars()
+        .zip(shown)
+        .map(|(ch, shown)| if shown { ch } else { HIDDEN })
         .collect()
 }
 
@@ -292,8 +300,41 @@ mod tests {
 
     #[test]
     fn a_clue_does_not_split_unicode_characters() {
-        let masked = clue("Été");
+        let masked = clue("Été", None);
         assert_eq!(masked.chars().count(), 3);
-        assert_eq!(masked.chars().filter(|ch| *ch != '*').count(), 1);
+        assert_eq!(masked.chars().filter(|ch| *ch != HIDDEN).count(), 1);
+    }
+
+    #[test]
+    fn each_clue_keeps_the_earlier_one_and_reveals_a_fifth_more() {
+        let answer = "Velvet Harbor";
+        let shown = |clue: &str| -> Vec<usize> {
+            clue.chars()
+                .enumerate()
+                .filter(|&(_, ch)| ch != HIDDEN && ch != ' ')
+                .map(|(index, _)| index)
+                .collect()
+        };
+        let first = clue(answer, None);
+        assert_eq!(first.chars().nth(6), Some(' '));
+        assert_eq!(shown(&first).len(), 3);
+        let second = clue(answer, Some(&first));
+        assert_eq!(shown(&second).len(), 6);
+        assert!(
+            shown(&first)
+                .iter()
+                .all(|index| shown(&second).contains(index))
+        );
+        for (clue, answer) in second.chars().zip(answer.chars()) {
+            assert!(clue == HIDDEN || clue == answer);
+        }
+        // A stored clue shows only what matches the answer.
+        assert_eq!(shown(&clue("Lumen", Some("XXXXX"))).len(), 1);
+        // Once all is shown, the clue is the answer.
+        let mut latest = clue(answer, None);
+        for _ in 0..4 {
+            latest = clue(answer, Some(&latest));
+        }
+        assert_eq!(latest, answer);
     }
 }

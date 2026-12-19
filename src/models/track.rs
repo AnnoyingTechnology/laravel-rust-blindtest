@@ -21,15 +21,22 @@ pub struct Track {
     pub is_remix_found: i64,
     pub is_artwork_shown: i64,
     pub scoring_factor: f64,
+    pub name_clue: Option<String>,
+    pub artist_clue: Option<String>,
+    pub remix_clue: Option<String>,
 }
 
-/// The answers of the round that players found or gave up on. The others stay `None`, so a
-/// page built from this can't leak an answer still to guess.
+/// What players may see of the round's answers: each answer once found or given up on, or else
+/// its latest clue, which shows only the characters it revealed. The rest stay `None`, so a page
+/// built from this can't leak an answer still to guess.
 #[derive(Default, Serialize)]
 pub struct Revealed {
     pub name: Option<String>,
     pub artist: Option<String>,
     pub remix: Option<String>,
+    pub name_clue: Option<String>,
+    pub artist_clue: Option<String>,
+    pub remix_clue: Option<String>,
 }
 
 /// A cover image embedded in a track's ID3 tag.
@@ -63,7 +70,8 @@ impl Track {
         let id = track.id;
         db::query!(
             "UPDATE tracks SET is_current = 0, is_name_found = 0, is_artist_found = 0,
-            is_remix_found = 0, is_artwork_shown = 0, scoring_factor = 1 WHERE is_current = 1"
+            is_remix_found = 0, is_artwork_shown = 0, scoring_factor = 1, name_clue = NULL,
+            artist_clue = NULL, remix_clue = NULL WHERE is_current = 1"
         )
         .update()
         .await?;
@@ -96,10 +104,17 @@ impl Track {
                 None
             }
         };
+        // A found answer takes the place of its clue.
+        let clue = |found: i64, clue: &Option<String>| {
+            if found != 0 { None } else { clue.clone() }
+        };
         Revealed {
             name: reveal(self.is_name_found, Some(self.name.as_str())),
             artist: reveal(self.is_artist_found, Some(self.artist.as_str())),
             remix: reveal(self.is_remix_found, self.remix.as_deref()),
+            name_clue: clue(self.is_name_found, &self.name_clue),
+            artist_clue: clue(self.is_artist_found, &self.artist_clue),
+            remix_clue: clue(self.is_remix_found, &self.remix_clue),
         }
     }
 

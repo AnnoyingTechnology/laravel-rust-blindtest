@@ -2,7 +2,7 @@
 
 A single-room music guessing game ported from [AnnoyingTechnology/laravel-blindtest](https://github.com/AnnoyingTechnology/laravel-blindtest) at commit `c719270`. It keeps the original Bootstrap theme, Echo event names, and Reverb protocol. Laravel Rust owns the server, sessions, validation, signed URLs, SQLite queries and migrations, console commands, broadcast publishing, and presence channel authorization.
 
-![A round in progress: the scoreboard lists the four players in the room, Tom reveals the cover with /artwork, Inès finds the artist and Hugo the remix, and the player keeps the title blurred. Players reacted to the cover and to messages, and the reaction picker shows beside Tom's line.](docs/screenshots/room.png)
+![A round in progress: the scoreboard lists the four players in the room, Tom reveals the cover with /artwork, Camille asks for a clue, and Inès finds the artist and Hugo the remix. The player shows the cover, the found answers, and the title's clue hangman style. Players reacted to the cover and to the answers found, and the reaction picker shows beside the clue's line.](docs/screenshots/room.png)
 
 ## Run a release
 
@@ -35,13 +35,13 @@ Open <http://127.0.0.1:8000> and join with a first name. Open it in a second bro
 
 <img src="docs/screenshots/join.png" alt="The join page, a single first-name field" width="420">
 
-Use **Enable audio** if the browser blocks autoplay. The scoreboard lists the players in the room with their scores, and the player in the header's corner shows the track position, blurs the title and artist until someone finds them, and shows the cover once revealed. Guess the title, artist, or remix. The room accepts ordinary chat and these commands.
+Use **Enable audio** if the browser blocks autoplay. The scoreboard lists the players in the room with their scores, and the player in the header's corner shows the track position, a placeholder for the title and artist until a clue or a player reveals them, and the cover once revealed. Guess the title, artist, or remix. The room accepts ordinary chat and these commands.
 
 | Command | Effect |
 | --- | --- |
 | `/next [genre] [year]` | Start a new track. Genre matches a substring and a four-digit year selects its decade. No match falls back to the full catalog. |
 | `/ff` | Seek forward 30 seconds in each browser. |
-| `/clue` | Reveal roughly 20% of the characters and deduct 0.25 from the round’s score multiplier, floored at zero. |
+| `/clue` | Reveal roughly 20% more of the characters, hangman style, and deduct 0.25 from the round’s score multiplier, floored at zero. Each clue keeps what the earlier ones revealed, and the player shows the latest until the answer is found. |
 | `/artwork` | Show the cover embedded in the track’s ID3 tag. The first use in a round deducts 0.25 from the multiplier, as `/clue` does. A track without a cover leaves the score unchanged. |
 | `/giveup` | Reveal the answers and close scoring for the round. |
 | `/reset` | Reset all player scores. |
@@ -71,7 +71,8 @@ With the PHP app quiesced, take a SQLite backup and place the backup at `storage
 ## Differences from the PHP version
 
 - The scoreboard stays on screen and updates live, instead of a score line in the chat log. It lists only the players in the room, and a score lapses after 30 minutes away.
-- The room shows a player with the answers found so far, and offers the cover as a clue with `/artwork`.
+- The room shows a player with the answers found so far and the latest clue, and offers the cover as a clue with `/artwork`.
+- Each `/clue` adds to the previous one instead of drawing a new one.
 - Players react to any line of the chat log with one of seven emojis.
 - A year in `/next` selects only its decade. The PHP version also matched earlier decades.
 - Remix labels are removed as whole words, so a remix by "Dubfire" stays "Dubfire".

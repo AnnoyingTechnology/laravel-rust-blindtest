@@ -36,14 +36,26 @@
                         {% endif %}
                     </div>
 
+                    {# An answer shows Bootstrap's loading placeholder, as wide whatever the answer, until a
+                       clue or a player reveals it. The page never holds more than players may see. #}
+                    {% macro answer(id, label, found, clue) -%}
+                        {%- if found -%}
+                            <span id="{{ id }}" data-placeholder="{{ label }}">{{ found }}</span>
+                        {%- elif clue -%}
+                            <span id="{{ id }}" data-placeholder="{{ label }}" class="clue">{{ clue }}</span>
+                        {%- else -%}
+                            <span id="{{ id }}" data-placeholder="{{ label }}" class="placeholder-wave"><span class="placeholder"></span><span class="visually-hidden">{{ label }}</span></span>
+                        {%- endif -%}
+                    {%- endmacro %}
                     <div class="player-details">
-                        {# Unfound answers render as blurred placeholders, never as the answer itself. #}
                         <div class="text-truncate fw-bold">
-                            <span id="playerName" data-placeholder="Title hidden"{% if not revealed.name %} class="hidden-answer"{% endif %}>{{ revealed.name if revealed.name else "Title hidden" }}</span>
-                            <span id="playerRemix">{% if revealed.remix %}({{ revealed.remix }}){% endif %}</span>
+                            {{ answer("playerName", "Title hidden", revealed.name, revealed.name_clue) }}
+                            <span id="playerRemix"{% if revealed.remix_clue %} class="clue"{% endif %}>
+                                {%- if revealed.remix %}({{ revealed.remix }}){% elif revealed.remix_clue %}({{ revealed.remix_clue }}){% endif -%}
+                            </span>
                         </div>
                         <div class="text-truncate">
-                            <span id="playerArtist" data-placeholder="Artist hidden"{% if not revealed.artist %} class="hidden-answer"{% endif %}>{{ revealed.artist if revealed.artist else "Artist hidden" }}</span>
+                            {{ answer("playerArtist", "Artist hidden", revealed.artist, revealed.artist_clue) }}
                         </div>
                         <div id="playerProgress" class="progress mt-2" role="progressbar" aria-label="Track position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                             <div class="progress-bar bg-secondary"></div>

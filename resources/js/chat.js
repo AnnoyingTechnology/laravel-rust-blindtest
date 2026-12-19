@@ -47,7 +47,10 @@ class ChatApplication {
                 this.trackHandler.handleGiveUp(e);
                 this.playerHandler.handleGiveUp(e);
             })
-            .listen('.track.clues', (e) => this.trackHandler.handleClues(e))
+            .listen('.track.clues', (e) => {
+                this.trackHandler.handleClues(e);
+                this.playerHandler.handleClues(e);
+            })
             .listen('.track.artwork', (e) => {
                 this.trackHandler.handleArtwork(e);
                 this.playerHandler.handleArtwork(e);

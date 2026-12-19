@@ -100,7 +100,7 @@ export class TrackHandler {
 			infoText = `${e.name} by ${e.artist}`;
 		}
 
-		return DOMHelper.createElement('span', ['me-2', 'badge', 'text-secondary', 'animate__animated', 'animate__headShake'], null, infoText);
+		return DOMHelper.createElement('span', ['me-2', 'badge', 'clue', 'text-secondary', 'animate__animated', 'animate__headShake'], null, infoText);
     }
 
     updateTrackFoundUI(e) {
