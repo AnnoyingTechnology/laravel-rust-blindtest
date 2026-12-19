@@ -34,8 +34,9 @@ h1 {
   }
 }
 
+// A fixed height keeps the card the same size from the first chat line on.
 #messages {
-	max-height: calc(100vh - 380px);
+	height: calc(100vh - 380px);
     overflow-y: auto;
 }
 

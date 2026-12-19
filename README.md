@@ -35,7 +35,7 @@ Open <http://127.0.0.1:8000> and join with a first name. Open it in a second bro
 
 <img src="docs/screenshots/join.png" alt="The join page, a single first-name field" width="420">
 
-Use **Enable audio** if the browser blocks autoplay. The header lists the players in the room, and the player in its corner shows the track position, blurs the title and artist until someone finds them, and shows the cover once revealed. Guess the title, artist, or remix. The room accepts ordinary chat and these commands.
+Use **Enable audio** if the browser blocks autoplay. The scoreboard lists the players in the room with their scores, and the player in the header's corner shows the track position, blurs the title and artist until someone finds them, and shows the cover once revealed. Guess the title, artist, or remix. The room accepts ordinary chat and these commands.
 
 | Command | Effect |
 | --- | --- |
@@ -48,13 +48,15 @@ Use **Enable audio** if the browser blocks autoplay. The header lists the player
 
 Exact matches take priority over partial matches. A partial match earns full credit for a word in the correct position, half credit elsewhere, and needs at least 0.33 before the clue multiplier applies. Each track field can be claimed once per round.
 
+Scores last for one game. A player who makes no request for 30 minutes has left: back in the room, they start again from zero, and the others already see them at zero. Their browser fetches each new track's audio, so listening counts as playing.
+
 With your own collection, place ID3v2-tagged MP3s in `storage/app/music/` and run `./blindtest music:scan`. Scanning replaces the library and starts a fresh round in one transaction. Run it between games. It reports files missing title or artist and leaves the existing catalog intact if zero files qualify.
 
 ## Play across a LAN
 
 Set `APP_URL` to the HTTP origin browsers use, `SERVER_HOST` and `REVERB_SERVER_HOST` to the listening addresses, such as `0.0.0.0`, `REVERB_HOST` to the address browsers use to reach Reverb, and `REVERB_APP_ALLOWED_ORIGINS` to the app hostname. The app reads these at startup, so restart both processes after a change. Replace the development Reverb credentials for shared use.
 
-Nicknames are claimable and the room’s broadcast channel is public, as in the original. Only signed-in players can join the presence channel that lists who is in the room. The audio endpoint sends the original MP3 bytes, including any embedded tags and cover, so the blurred player and the cover’s cost keep the game fair rather than secret. The app is designed for trusted groups.
+Nicknames are claimable and the room’s broadcast channel is public, as in the original. Only signed-in players can join the presence channel that lists who is in the room on the scoreboard. The audio endpoint sends the original MP3 bytes, including any embedded tags and cover, so the blurred player and the cover’s cost keep the game fair rather than secret. The app is designed for trusted groups.
 
 ## Run behind a reverse proxy
 
@@ -62,12 +64,12 @@ When nginx or another proxy terminates TLS in front of the game, set `TRUSTED_PR
 
 ## Bring an existing library across
 
-With the PHP app quiesced, take a SQLite backup and place the backup at `storage/app/blindtest.sqlite` before the first `migrate`. Copy the referenced MP3s to `storage/app/music/`. Migration preserves track IDs, the active round and player scores. If several tracks were marked current, it keeps the lowest ID active. Players rejoin using their existing nicknames. Keep the PHP app and its original database available for rollback.
+With the PHP app quiesced, take a SQLite backup and place the backup at `storage/app/blindtest.sqlite` before the first `migrate`. Copy the referenced MP3s to `storage/app/music/`. Migration preserves track IDs, the active round and player nicknames; scores start from zero, as for any new game. If several tracks were marked current, it keeps the lowest ID active. Players rejoin using their existing nicknames. Keep the PHP app and its original database available for rollback.
 
 ## Differences from the PHP version
 
-- The scoreboard stays on screen and updates live, instead of a score line in the chat log.
-- The room lists the connected players, shows a player with the answers found so far, and offers the cover as a clue with `/artwork`.
+- The scoreboard stays on screen and updates live, instead of a score line in the chat log. It lists only the players in the room, and a score lapses after 30 minutes away.
+- The room shows a player with the answers found so far, and offers the cover as a clue with `/artwork`.
 - A year in `/next` selects only its decade. The PHP version also matched earlier decades.
 - Remix labels are removed as whole words, so a remix by "Dubfire" stays "Dubfire".
 - A word repeated in a guess earns credit once.

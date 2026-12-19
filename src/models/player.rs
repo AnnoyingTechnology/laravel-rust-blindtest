@@ -3,6 +3,10 @@ use laravel::db;
 use laravel::hash::PasswordHash;
 use serde::Serialize;
 
+/// A player without a request for this long has left the game. Reverb's WebSocket pings never reach
+/// the app, but a player's browser fetches each new track's audio, sends messages and loads the room.
+const AWAY: &str = "-30 minutes";
+
 #[derive(Clone, db::FromRow)]
 pub struct Player {
     pub id: i64,
@@ -46,10 +50,31 @@ impl Player {
         Err(std::io::Error::other("Could not allocate a player color").into())
     }
 
+    /// Records a request from the player. Someone back after being away starts again from zero,
+    /// so each game, such as an evening with friends, has its own scores.
+    pub async fn mark_active(&self) -> laravel::Result<()> {
+        let id = self.id;
+        // SET reads the row's previous values, so the score depends on the previous seen_at.
+        db::query!(
+            "UPDATE users
+            SET score = CASE WHEN seen_at >= datetime('now', {AWAY}) THEN score ELSE 0 END,
+                seen_at = CURRENT_TIMESTAMP
+            WHERE id = {id}"
+        )
+        .update()
+        .await?;
+        Ok(())
+    }
+
+    /// The scores of the current game: a player who is away counts as zero before coming back.
     pub async fn leaderboard() -> laravel::Result<Vec<Score>> {
-        db::query!("SELECT username, score FROM users ORDER BY score DESC, username")
-            .select_as()
-            .await
+        db::query!(
+            "SELECT username,
+                CASE WHEN seen_at >= datetime('now', {AWAY}) THEN score ELSE 0 END AS score
+            FROM users ORDER BY score DESC, username"
+        )
+        .select_as()
+        .await
     }
 }
 

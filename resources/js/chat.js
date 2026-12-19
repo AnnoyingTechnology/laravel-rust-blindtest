@@ -1,7 +1,6 @@
 import $ from "jquery";
 import { MessageHandler } from './handlers/MessageHandler';
 import { PlayerHandler } from './handlers/PlayerHandler';
-import { PresenceHandler } from './handlers/PresenceHandler';
 import { TrackHandler } from './handlers/TrackHandler';
 import { UserHandler } from './handlers/UserHandler';
 import { ScoreHandler } from './handlers/ScoreHandler';
@@ -19,7 +18,6 @@ class ChatApplication {
         this.messageHandler = new MessageHandler();
         this.trackHandler = new TrackHandler();
         this.playerHandler = new PlayerHandler();
-        this.presenceHandler = new PresenceHandler();
         this.userHandler = new UserHandler();
         this.scoreHandler = new ScoreHandler();
         this.chatService = new ChatService();
@@ -61,9 +59,9 @@ class ChatApplication {
 
         // Joining the presence channel lists this player for the others, and them for this player.
         window.Echo.join('chatroom')
-            .here((players) => this.presenceHandler.handleHere(players))
-            .joining((player) => this.presenceHandler.handleJoining(player))
-            .leaving((player) => this.presenceHandler.handleLeaving(player));
+            .here((players) => this.scoreHandler.handleHere(players))
+            .joining((player) => this.scoreHandler.handleJoining(player))
+            .leaving((player) => this.scoreHandler.handleLeaving(player));
     }
 
     setupInputHandler() {

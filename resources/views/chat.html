@@ -15,20 +15,13 @@
             <div id="chatroom" class="bg-black card mt-5 border-0 shadow-lg rounded-lg overflow-hidden">
                 <div class="p-4 pb-0 d-flex align-items-start gap-4">
 
-                    <div>
-                        <div class="d-flex align-items-baseline">
-                            <h1 class="mb-0">
-                                <span class="fa fa-music"></span> <strong>Blind</strong>test
-                            </h1>
+                    <div class="d-flex align-items-baseline">
+                        <h1 class="mb-0">
+                            <span class="fa fa-music"></span> <strong>Blind</strong>test
+                        </h1>
 
-                            <p class="lead mb-0 ps-2">
-                                Tune in, guess on
-                            </p>
-                        </div>
-
-                        <p class="mt-2 mb-0 text-secondary" title="Players in the room" aria-label="Players in the room">
-                            <span class="fa fa-headphones me-1"></span>
-                            <span id="presence" class="d-inline-flex flex-wrap column-gap-2"></span>
+                        <p class="lead mb-0 ps-2">
+                            Tune in, guess on
                         </p>
                     </div>
 
@@ -70,11 +63,8 @@
                     class="overflow-y-scroll overflow-x-hidden text-light fs-5">
                     </div>
 
-                    <div id="scoreboard" class="d-flex flex-wrap gap-2 text-warning" aria-label="Scores">
-                        {% for player in scores %}
-                            <span class="badge text-warning">{{ player.username }} · {{ player.score | round(2) }}</span>
-                        {% endfor %}
-                    </div>
+                    {# Filled by the browser with the players in the room, as the presence channel reports them. #}
+                    <div id="scoreboard" class="d-flex flex-wrap gap-2" aria-label="Players in the room and their scores" data-scores='{{ scores|tojson }}'></div>
                     <p id="status" class="mt-2 mb-0" role="status">{% if not url %}No track is playing. Use /next after indexing music.{% endif %}</p>
                     <button id="enableAudio" class="btn btn-outline-light mt-2" type="button" hidden>Enable audio</button>
 
