@@ -102,9 +102,11 @@ export class TrackHandler {
     updateTrackFoundUI(e) {
         const message = document.getElementById(e.uuid);
         if (!message) return;
-        message.classList.add('gradient-background');
-        const badge = DOMHelper.createElement('span', ['ms-2', 'badge', 'rounded-pill', 'bg-success'],
-            null, `+${e.score} (${e.found})`);
+        message.classList.add('gradient-background', 'position-relative');
+        const badge = DOMHelper.createElement('span', [
+            'position-absolute', 'top-0', 'start-100', 'translate-middle', 'badge', 'rounded-pill',
+            'bg-success', 'animate__animated', 'animate__bounceIn',
+        ], null, `+${e.score} (${e.found})`);
         message.append(badge);
     }
 }

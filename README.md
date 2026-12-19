@@ -2,6 +2,8 @@
 
 A single-room music guessing game ported from [AnnoyingTechnology/laravel-blindtest](https://github.com/AnnoyingTechnology/laravel-blindtest) at commit `c719270`. It keeps the original Bootstrap theme, Echo event names, and Reverb protocol. Laravel Rust owns the server, sessions, validation, signed URLs, SQLite queries and migrations, console commands, and broadcast publishing.
 
+![A round in progress: after a give-up on the previous track and a clue, three players find the artist, title, and remix, and the scoreboard updates live.](docs/screenshots/room.png)
+
 ## Run a release
 
 Download the archive for your platform from [Releases](https://github.com/AnnoyingTechnology/laravel-rust-blindtest/releases): Linux x86_64 or arm64 (glibc 2.35 or later, such as Debian 12 or Ubuntu 22.04), or macOS on Apple silicon. Nothing else needs installing. Extract it and run from the extracted directory.
@@ -27,7 +29,11 @@ On macOS, a browser download is quarantined and Gatekeeper refuses to start the 
 
 ## Play
 
-Open <http://127.0.0.1:8000> in two browser profiles for two players. Use **Enable audio** if the browser blocks autoplay. Guess the title, artist, or remix. The room accepts ordinary chat and these commands.
+Open <http://127.0.0.1:8000> and join with a first name. Open it in a second browser profile for a second player.
+
+<img src="docs/screenshots/join.png" alt="The join page, a single first-name field" width="420">
+
+Use **Enable audio** if the browser blocks autoplay. Guess the title, artist, or remix. The room accepts ordinary chat and these commands.
 
 | Command | Effect |
 | --- | --- |
