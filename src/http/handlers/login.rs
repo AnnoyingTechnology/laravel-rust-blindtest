@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use laravel::view::View;
 use serde_json::json;
 
-use crate::game::publish;
+use crate::game::{Room, RoomEvent};
 use crate::models::Player;
 
 #[laravel::input]
@@ -18,9 +18,17 @@ pub async fn show() -> View {
     view("landing", ())
 }
 
-pub async fn store(auth: Auth<Player>, Valid(form): Valid<Join>) -> laravel::Result<Redirect> {
+pub async fn store(
+    auth: Auth<Player>,
+    room: Inject<Room>,
+    Valid(form): Valid<Join>,
+) -> laravel::Result<Redirect> {
     let player = Player::join(&form.username).await?;
     auth.login(&player).await?;
-    publish("user.joined", json!({ "username": player.username })).await;
+    room.publish(RoomEvent::Line(
+        "user.joined",
+        json!({ "username": player.username }),
+    ))
+    .await;
     Ok(Redirect::to("/chat"))
 }

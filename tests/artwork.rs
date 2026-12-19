@@ -56,6 +56,8 @@ async fn the_artwork_costs_like_a_clue_and_shows_only_for_the_current_track(
     send("/artwork").await;
     let shown = events.broadcast_named("track.artwork");
     assert_eq!(shown.len(), 2);
+    // Each cover is a line of the chat log, which players may react to.
+    assert!(shown.iter().all(|event| event.payload["uuid"].is_string()));
     app.assert_database_has(
         "tracks",
         json!({ "file": "cover.mp3", "is_artwork_shown": 1, "scoring_factor": 0.75 }),

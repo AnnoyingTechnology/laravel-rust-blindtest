@@ -26,10 +26,8 @@ export class ScoreHandler {
         this.render();
     }
 
-    handleScoresReset() {
-        DOMHelper.appendToMessages(DOMHelper.createElement(
-            'div', ['d-flex', 'justify-content-end', 'mb-2', 'badge'], null, 'Scores have been reset'
-        ));
+    handleScoresReset(e) {
+        DOMHelper.appendLine(e.uuid, DOMHelper.createElement('span', ['badge'], null, 'Scores have been reset'), 'end');
         DOMHelper.scrollToBottom();
     }
 

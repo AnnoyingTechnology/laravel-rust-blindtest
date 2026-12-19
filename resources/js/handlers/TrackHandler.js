@@ -10,7 +10,7 @@ export class TrackHandler {
     handleNewTrack(e) {
         document.getElementById('status').textContent = '';
         const infoElement = this.createInfoElement('New track playing');
-        DOMHelper.appendToMessages(infoElement);
+        DOMHelper.appendLine(e.uuid, infoElement, 'end');
         this.playTrack(e.url);
         DOMHelper.scrollToBottom();
     }
@@ -25,23 +25,21 @@ export class TrackHandler {
 
     handleGiveUp(e) {
         const giveUpElement = this.createGiveUpElement(e);
-        DOMHelper.appendToMessages(giveUpElement);
+        DOMHelper.appendLine(e.uuid, giveUpElement, 'end');
         DOMHelper.scrollToBottom();
     }
 
     handleClues(e) {
         const cluesElement = this.createCluesElement(e);
-        DOMHelper.appendToMessages(cluesElement);
+        DOMHelper.appendLine(e.uuid, cluesElement, 'end');
         DOMHelper.scrollToBottom();
     }
 
     handleArtwork(e) {
-        const container = DOMHelper.createElement('div', ['d-flex', 'justify-content-end', 'mb-2', 'me-2']);
-        const image = DOMHelper.createElement('img', ['artwork-clue', 'rounded', 'animate__animated', 'animate__fadeIn']);
+        const image = DOMHelper.createElement('img', ['artwork-clue', 'rounded', 'me-2', 'animate__animated', 'animate__fadeIn']);
         image.src = e.url;
         image.alt = 'Cover art';
-        container.appendChild(image);
-        DOMHelper.appendToMessages(container);
+        DOMHelper.appendLine(e.uuid, image, 'end');
         image.addEventListener('load', () => DOMHelper.scrollToBottom());
         DOMHelper.scrollToBottom();
     }
@@ -73,12 +71,12 @@ export class TrackHandler {
     }
 
     createInfoElement(text) {
-        return DOMHelper.createElement('div', ['d-flex', 'justify-content-end', 'mb-2', 'badge'], null, text);
+        return DOMHelper.createElement('span', ['badge'], null, text);
     }
 
     createGiveUpElement(e) {
-        const container = DOMHelper.createElement('div', ['d-flex', 'justify-content-end']);
-		const insultElement = DOMHelper.createElement('span', ['mb-2', 'me-2', 'badge', 'text-light'], null, e.insult);
+        const container = DOMHelper.createElement('div', ['d-flex']);
+		const insultElement = DOMHelper.createElement('span', ['me-2', 'badge', 'text-light'], null, e.insult);
 
 		let infoText;
 		if (e.remix) {
@@ -87,7 +85,7 @@ export class TrackHandler {
 			infoText = `${e.name} by ${e.artist}`;
 		}
 
-		const infoElement = DOMHelper.createElement('span', ['mb-2', 'me-2', 'badge', 'text-info', 'animate__animated', 'animate__headShake'], null, infoText);
+		const infoElement = DOMHelper.createElement('span', ['me-2', 'badge', 'text-info', 'animate__animated', 'animate__headShake'], null, infoText);
 
 		container.appendChild(insultElement);
 		container.appendChild(infoElement);
@@ -95,8 +93,6 @@ export class TrackHandler {
     }
 
     createCluesElement(e) {
-        const container = DOMHelper.createElement('div', ['d-flex', 'justify-content-end']);
-
 		let infoText;
 		if (e.remix) {
 			infoText = `${e.name} (${e.remix}) by ${e.artist}`;
@@ -104,10 +100,7 @@ export class TrackHandler {
 			infoText = `${e.name} by ${e.artist}`;
 		}
 
-		const infoElement = DOMHelper.createElement('span', ['mb-2', 'me-2', 'badge', 'text-secondary', 'animate__animated', 'animate__headShake'], null, infoText);
-
-		container.appendChild(infoElement);
-		return container;
+		return DOMHelper.createElement('span', ['me-2', 'badge', 'text-secondary', 'animate__animated', 'animate__headShake'], null, infoText);
     }
 
     updateTrackFoundUI(e) {

@@ -83,3 +83,46 @@ h1 {
 	height: 10rem;
 	object-fit: cover;
 }
+
+// Each chat line takes reactions. Its picker keeps its place beside the line and shows on hover and
+// keyboard focus. The reactions so far sit under the line.
+.reaction-picker {
+	visibility: hidden;
+
+	// A click never focuses a reaction button (see chat.js), so focus on a button inside the line
+	// comes from the keyboard. A click on the line's text doesn't keep the picker open.
+	.chat-line:hover &,
+	.chat-line:focus-visible &,
+	.chat-line:focus-within:not(:focus) & {
+		visibility: visible;
+	}
+
+	.btn {
+		--bs-btn-padding-x: .2rem;
+		--bs-btn-padding-y: 0;
+		--bs-btn-font-size: 1rem;
+		--bs-btn-border-width: 0;
+		transition: transform .1s;
+
+		&:hover,
+		&:focus-visible {
+			transform: scale(1.3);
+		}
+	}
+}
+
+.reactions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: .25rem;
+	margin-top: .25rem;
+
+	&:empty {
+		display: none;
+	}
+}
+
+.reaction {
+	--bs-btn-padding-x: .5rem;
+	--bs-btn-padding-y: 0;
+}

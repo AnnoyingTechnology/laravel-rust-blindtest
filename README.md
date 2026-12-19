@@ -2,7 +2,7 @@
 
 A single-room music guessing game ported from [AnnoyingTechnology/laravel-blindtest](https://github.com/AnnoyingTechnology/laravel-blindtest) at commit `c719270`. It keeps the original Bootstrap theme, Echo event names, and Reverb protocol. Laravel Rust owns the server, sessions, validation, signed URLs, SQLite queries and migrations, console commands, broadcast publishing, and presence channel authorization.
 
-![A round in progress: four players are in the room, Tom reveals the cover with /artwork, Inès finds the artist and Hugo the remix, and the player keeps the title blurred while the scoreboard updates live.](docs/screenshots/room.png)
+![A round in progress: the scoreboard lists the four players in the room, Tom reveals the cover with /artwork, Inès finds the artist and Hugo the remix, and the player keeps the title blurred. Players reacted to the cover and to messages, and the reaction picker shows beside Tom's line.](docs/screenshots/room.png)
 
 ## Run a release
 
@@ -50,6 +50,8 @@ Exact matches take priority over partial matches. A partial match earns full cre
 
 Scores last for one game. A player who makes no request for 30 minutes has left: back in the room, they start again from zero, and the others already see them at zero. Their browser fetches each new track's audio, so listening counts as playing.
 
+React to any line of the chat log, a message or a room event, from the picker that shows when you point at the line or reach it with Tab: 😂 😆 ❤️ 👍 👎 😮 🔥. Under the line, each reaction shows how many players chose it, and who on hover. Yours are highlighted; select one again to take it back. The room keeps the reactions of its latest 300 lines until it restarts.
+
 With your own collection, place ID3v2-tagged MP3s in `storage/app/music/` and run `./blindtest music:scan`. Scanning replaces the library and starts a fresh round in one transaction. Run it between games. It reports files missing title or artist and leaves the existing catalog intact if zero files qualify.
 
 ## Play across a LAN
@@ -70,6 +72,7 @@ With the PHP app quiesced, take a SQLite backup and place the backup at `storage
 
 - The scoreboard stays on screen and updates live, instead of a score line in the chat log. It lists only the players in the room, and a score lapses after 30 minutes away.
 - The room shows a player with the answers found so far, and offers the cover as a clue with `/artwork`.
+- Players react to any line of the chat log with one of seven emojis.
 - A year in `/next` selects only its decade. The PHP version also matched earlier decades.
 - Remix labels are removed as whole words, so a remix by "Dubfire" stays "Dubfire".
 - A word repeated in a guess earns credit once.

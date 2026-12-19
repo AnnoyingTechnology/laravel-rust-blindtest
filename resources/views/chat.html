@@ -5,6 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Blindtest</title>
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <meta name="username" content="{{ username }}">
         <meta name="reverb-key" content="{{ reverb_key }}">
         <meta name="reverb-endpoint" content="{{ reverb_endpoint }}">
         {{ vite("resources/css/app.scss", "resources/js/app.js") }}
@@ -61,6 +62,15 @@
             id="messages" role="log"
             class="flex-grow-1 overflow-y-scroll overflow-x-hidden text-light fs-5">
             </div>
+
+            {# Each chat line gets a copy, which shows on hover and keyboard focus. #}
+            <template id="reactionPicker">
+                <div class="reaction-picker d-flex bg-dark rounded-pill px-1" role="toolbar" aria-label="React">
+                    {% for emoji in reactions %}
+                        <button class="btn" type="button" data-emoji="{{ emoji }}">{{ emoji }}</button>
+                    {% endfor %}
+                </div>
+            </template>
 
             {# Filled by the browser with the players in the room, as the presence channel reports them. #}
             <div id="scoreboard" class="d-flex flex-wrap gap-2" aria-label="Players in the room and their scores" data-scores='{{ scores|tojson }}'></div>

@@ -1,8 +1,9 @@
 use laravel::db;
-use laravel::str::Str;
+use laravel::str::{Str, Uuid};
 use rand::seq::{IteratorRandom, SliceRandom};
 use serde_json::{Value, json};
 
+use crate::chat::ChatLog;
 use crate::http::handlers::{artwork, tracks};
 use crate::models::{Player, Track};
 
@@ -11,12 +12,39 @@ const CLUE_COST: f64 = 0.25;
 
 #[derive(Default)]
 pub struct Room {
+    /// Held while a change to the room is published, so every browser receives them in order.
     pub turn: tokio::sync::Mutex<()>,
+    pub log: ChatLog,
 }
 
-type RoomEvent = (&'static str, Value);
+/// An event for every browser in the room.
+pub enum RoomEvent {
+    /// Adds a line to the chat log, such as a clue, which players may react to.
+    Line(&'static str, Value),
+    /// Changes the room without a new line, such as the scoreboard or the track's position.
+    Update(&'static str, Value),
+}
 
-pub async fn publish(name: &str, data: Value) {
+impl Room {
+    pub async fn publish(&self, event: RoomEvent) {
+        match event {
+            RoomEvent::Line(name, payload) => {
+                self.publish_line(name, laravel::str::uuid(), payload).await
+            }
+            RoomEvent::Update(name, payload) => publish(name, payload).await,
+        }
+    }
+
+    /// Publishes a new line of the chat log. Its `uuid` tells every browser which line a
+    /// reaction is for.
+    pub async fn publish_line(&self, name: &str, uuid: Uuid, mut payload: Value) {
+        self.log.add(uuid);
+        payload["uuid"] = json!(uuid);
+        publish(name, payload).await;
+    }
+}
+
+async fn publish(name: &str, data: Value) {
     if let Err(error) = laravel::broadcast::public("chatroom")
         .send_now(name, data)
         .await
@@ -25,21 +53,21 @@ pub async fn publish(name: &str, data: Value) {
     }
 }
 
-pub async fn play(message: &str, player: &Player, uuid: &str) -> laravel::Result<Vec<RoomEvent>> {
+pub async fn play(message: &str, player: &Player, uuid: Uuid) -> laravel::Result<Vec<RoomEvent>> {
     let events = db::default_connection()?.transaction_with_attempts(3, async |_| {
         let mut words = message.split_whitespace();
         if words.next() == Some("/next") {
             let filters: Vec<_> = words.collect();
             return Ok(match Track::next(&filters).await? {
-                Some(id) => vec![("track.new", json!({ "id": id, "url": tracks::signed_url(id)? }))],
-                None => vec![("room.notice", json!({ "message": "No tracks available. Run music:scan." }))],
+                Some(id) => vec![RoomEvent::Line("track.new", json!({ "id": id, "url": tracks::signed_url(id)? }))],
+                None => vec![RoomEvent::Update("room.notice", json!({ "message": "No tracks available. Run music:scan." }))],
             });
         }
         if message == "/reset" {
             db::query!("UPDATE users SET score = 0, updated_at = CURRENT_TIMESTAMP").update().await?;
             return Ok(vec![
-                ("scores.reset", json!({})),
-                ("scores.increase", json!({ "scores": Player::leaderboard().await? })),
+                RoomEvent::Line("scores.reset", json!({})),
+                RoomEvent::Update("scores.increase", json!({ "scores": Player::leaderboard().await? })),
             ]);
         }
         if message.chars().count() < 3 {
@@ -49,12 +77,12 @@ pub async fn play(message: &str, player: &Player, uuid: &str) -> laravel::Result
         let Some(track) = Track::current().await? else { return Ok(vec![]) };
         let id = track.id;
         let event = match message {
-            "/ff" => ("track.fastforward", json!({})),
+            "/ff" => RoomEvent::Update("track.fastforward", json!({})),
             "/clue" => {
                 let factor = (track.scoring_factor - CLUE_COST).max(0.0);
                 db::query!("UPDATE tracks SET scoring_factor = {factor} WHERE id = {id}")
                     .update().await?;
-                ("track.clues", json!({
+                RoomEvent::Line("track.clues", json!({
                     "name": clue(&track.name),
                     "artist": clue(&track.artist),
                     "remix": track.remix.as_deref().filter(|value| !value.is_empty()).map(clue),
@@ -64,18 +92,18 @@ pub async fn play(message: &str, player: &Player, uuid: &str) -> laravel::Result
                 // The cover costs like a clue, once per round. Asking again shows it again.
                 if track.is_artwork_shown == 0 {
                     if track.artwork().await?.is_none() {
-                        return Ok(vec![("room.notice", json!({ "message": "This track has no artwork." }))]);
+                        return Ok(vec![RoomEvent::Update("room.notice", json!({ "message": "This track has no artwork." }))]);
                     }
                     let factor = (track.scoring_factor - CLUE_COST).max(0.0);
                     db::query!("UPDATE tracks SET scoring_factor = {factor}, is_artwork_shown = 1
                         WHERE id = {id}").update().await?;
                 }
-                ("track.artwork", json!({ "url": artwork::signed_url(id)? }))
+                RoomEvent::Line("track.artwork", json!({ "url": artwork::signed_url(id)? }))
             }
             "/giveup" => {
                 db::query!("UPDATE tracks SET is_name_found = 1, is_artist_found = 1, is_remix_found = 1
                     WHERE id = {id}").update().await?;
-                ("track.giveup", json!({
+                RoomEvent::Line("track.giveup", json!({
                     "name": track.name, "artist": track.artist, "remix": track.remix,
                     "insult": include_str!("../resources/giveup.txt").lines().choose(&mut rand::rng()).unwrap_or_default(),
                 }))
@@ -91,7 +119,7 @@ async fn guess(
     track: &Track,
     message: &str,
     player: &Player,
-    uuid: &str,
+    uuid: Uuid,
 ) -> laravel::Result<Vec<RoomEvent>> {
     let fields = [
         (Answer::Name, track.name.as_str(), track.is_name_found),
@@ -130,15 +158,16 @@ async fn guess(
     .update()
     .await?;
 
+    // The player's message is the line that shows the answer found.
     Ok(vec![
-        (
+        RoomEvent::Update(
             "track.found",
             json!({
                 "username": player.username, "found": answer.name(), "answer": text,
                 "score": score, "uuid": uuid,
             }),
         ),
-        (
+        RoomEvent::Update(
             "scores.increase",
             json!({ "scores": Player::leaderboard().await? }),
         ),

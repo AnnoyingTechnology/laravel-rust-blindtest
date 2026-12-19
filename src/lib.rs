@@ -1,3 +1,4 @@
+mod chat;
 mod config;
 mod console;
 mod game;

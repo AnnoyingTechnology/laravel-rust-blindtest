@@ -4,6 +4,7 @@ import { PlayerHandler } from './handlers/PlayerHandler';
 import { TrackHandler } from './handlers/TrackHandler';
 import { UserHandler } from './handlers/UserHandler';
 import { ScoreHandler } from './handlers/ScoreHandler';
+import { ReactionHandler } from './handlers/ReactionHandler';
 import { ChatService } from './services/ChatService';
 
 // Configure CSRF
@@ -20,6 +21,7 @@ class ChatApplication {
         this.playerHandler = new PlayerHandler();
         this.userHandler = new UserHandler();
         this.scoreHandler = new ScoreHandler();
+        this.reactionHandler = new ReactionHandler();
         this.chatService = new ChatService();
     }
 
@@ -27,6 +29,7 @@ class ChatApplication {
         this.setupEventListeners();
         this.setupInputHandler();
         this.setupButtonHandlers();
+        this.setupReactionHandlers();
         this.trackHandler.setupAudio();
         this.playerHandler.setupProgress();
     }
@@ -55,7 +58,8 @@ class ChatApplication {
             })
             .listen('.room.notice', ({ message }) => { document.getElementById('status').textContent = message; })
             .listen('.scores.reset', (e) => this.scoreHandler.handleScoresReset(e))
-            .listen('.scores.increase', (e) => this.scoreHandler.handleScoreIncrease(e));
+            .listen('.scores.increase', (e) => this.scoreHandler.handleScoreIncrease(e))
+            .listen('.line.reactions', (e) => this.reactionHandler.handleReactions(e));
 
         // Joining the presence channel lists this player for the others, and them for this player.
         window.Echo.join('chatroom')
@@ -84,6 +88,23 @@ class ChatApplication {
         });
     }
 
+    // The picker and the chips of every chat line send the emoji they show.
+    setupReactionHandlers() {
+        const messages = document.getElementById('messages');
+        // A click on a reaction leaves the focus where it was, such as in the chat input.
+        messages.addEventListener('mousedown', (event) => {
+            if (event.target.closest('[data-emoji]')) event.preventDefault();
+        });
+        messages.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-emoji]');
+            if (button) {
+                const line = button.closest('[data-line]');
+                this.chatService.react(line.dataset.line, button.dataset.emoji)
+                    .catch(error => this.showError(error, 'Could not send your reaction.'));
+            }
+        });
+    }
+
     sendMessage(message = null) {
         const messageInput = $('#messageInput');
         const messageToSend = message || messageInput.val();
@@ -98,13 +119,16 @@ class ChatApplication {
                         $('#messageInput').trigger('focus');
                     }
                 })
-                .catch(error => {
-                    const status = document.getElementById('status');
-                    status.textContent = error.status === 429
-                        ? 'Too many requests. Try again shortly.'
-                        : error.responseJSON?.errors?.message?.[0] ?? 'Could not send your message. Reload the page if your session expired.';
-                });
+                .catch(error => this.showError(error, 'Could not send your message.'));
         }
+    }
+
+    // Shows why the room refused a request, such as the first validation error.
+    showError(error, fallback) {
+        const firstError = Object.values(error.responseJSON?.errors ?? {})[0]?.[0];
+        document.getElementById('status').textContent = error.status === 429
+            ? 'Too many requests. Try again shortly.'
+            : firstError ?? `${fallback} Reload the page if your session expired.`;
     }
 }
 

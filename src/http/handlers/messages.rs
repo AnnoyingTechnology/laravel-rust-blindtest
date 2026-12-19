@@ -1,8 +1,7 @@
 use laravel::prelude::*;
 use serde_json::{Value, json};
-use uuid::Uuid;
 
-use crate::game::{Room, publish};
+use crate::game::Room;
 use crate::models::Player;
 
 #[laravel::input]
@@ -17,19 +16,18 @@ pub async fn store(
     room: Inject<Room>,
     Valid(form): Valid<SendMessage>,
 ) -> laravel::Result<Json<Value>> {
-    let id = Uuid::new_v4().to_string();
+    let uuid = laravel::str::uuid();
     // Preserve the wire order of the chat line, the resulting game event and the scoreboard.
     let _turn = room.turn.lock().await;
-    let events = crate::game::play(&form.message, &player, &id).await?;
-    publish(
+    let events = crate::game::play(&form.message, &player, uuid).await?;
+    room.publish_line(
         "user.message",
-        json!({
-            "message": form.message, "username": player.username, "color": player.color, "uuid": id,
-        }),
+        uuid,
+        json!({ "message": form.message, "username": player.username, "color": player.color }),
     )
     .await;
-    for (name, payload) in events {
-        publish(name, payload).await;
+    for event in events {
+        room.publish(event).await;
     }
     Ok(Json(json!({ "success": true })))
 }
