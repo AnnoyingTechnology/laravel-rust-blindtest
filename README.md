@@ -55,7 +55,7 @@ Nicknames are claimable and the room’s broadcast channel is public, as in the 
 
 ## Run behind a reverse proxy
 
-When nginx or another proxy terminates TLS in front of the game, set `TRUSTED_PROXIES` to the addresses or networks of every proxy a request passes through, comma-separated, such as `127.0.0.1` for an nginx on the same host. The game then believes their `X-Forwarded-*` headers, so track links use `https://` and rate limits count each player rather than the proxy. Set `REVERB_HOST`, `REVERB_PORT` and `REVERB_SCHEME` to the public address, and have the proxy forward paths under `/app` to Reverb: browsers connect to `/app` and the game publishes events to `/apps`.
+When nginx or another proxy terminates TLS in front of the game, set `TRUSTED_PROXIES` to the addresses or networks of every proxy a request passes through, comma-separated, such as `127.0.0.1` for an nginx on the same host. The game then believes their `X-Forwarded-*` headers, so track links use `https://` and rate limits count each player rather than the proxy. The game publishes events to the Reverb address in `REVERB_HOST`, `REVERB_PORT` and `REVERB_SCHEME`, which may stay local, such as `http://127.0.0.1:8080`. Set `REVERB_BROWSER_URL` to the origin browsers use instead, such as `https://blindtest.example.com`, and have the proxy forward WebSocket requests under `/app` to Reverb.
 
 ## Bring an existing library across
 

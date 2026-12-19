@@ -8,3 +8,12 @@ pub struct Proxies {
     #[env("TRUSTED_PROXIES", separator = ",")]
     pub trusted: Vec<String>,
 }
+
+/// Where browsers reach Reverb. Read at runtime, so a prebuilt asset bundle works anywhere.
+#[derive(Clone, Section)]
+pub struct Echo {
+    /// The Reverb origin browsers connect to, such as `https://blindtest.example.com` behind a
+    /// TLS proxy. Without it, browsers use the address the game publishes events to.
+    #[env("REVERB_BROWSER_URL")]
+    pub url: Option<String>,
+}
