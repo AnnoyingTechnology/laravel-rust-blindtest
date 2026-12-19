@@ -35,7 +35,7 @@ h1 {
 }
 
 #messages {
-	max-height: calc(100vh - 340px);
+	max-height: calc(100vh - 380px);
     overflow-y: auto;
 }
 
@@ -44,4 +44,43 @@ h1 {
   font-size: .875rem;
   line-height: .5;
   border-radius: .2rem;
+}
+
+#player {
+	width: 24rem;
+}
+
+.player-artwork {
+	flex: none;
+	width: 5rem;
+	height: 5rem;
+	overflow: hidden;
+	background-color: var(--bs-black);
+
+	img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+}
+
+.player-details {
+	flex: 1;
+	min-width: 0;
+
+	.progress {
+		height: .25rem;
+	}
+}
+
+// The page sends a placeholder, not the answer, so the blur hides nothing readable.
+.hidden-answer {
+	filter: blur(.35rem);
+	user-select: none;
+}
+
+.artwork-clue {
+	width: 10rem;
+	height: 10rem;
+	object-fit: cover;
 }

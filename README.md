@@ -1,8 +1,8 @@
 # Blindtest on Laravel Rust
 
-A single-room music guessing game ported from [AnnoyingTechnology/laravel-blindtest](https://github.com/AnnoyingTechnology/laravel-blindtest) at commit `c719270`. It keeps the original Bootstrap theme, Echo event names, and Reverb protocol. Laravel Rust owns the server, sessions, validation, signed URLs, SQLite queries and migrations, console commands, and broadcast publishing.
+A single-room music guessing game ported from [AnnoyingTechnology/laravel-blindtest](https://github.com/AnnoyingTechnology/laravel-blindtest) at commit `c719270`. It keeps the original Bootstrap theme, Echo event names, and Reverb protocol. Laravel Rust owns the server, sessions, validation, signed URLs, SQLite queries and migrations, console commands, broadcast publishing, and presence channel authorization.
 
-![A round in progress: after a give-up on the previous track and a clue, three players find the artist, title, and remix, and the scoreboard updates live.](docs/screenshots/room.png)
+![A round in progress: four players are in the room, Tom reveals the cover with /artwork, Inès finds the artist and Hugo the remix, and the player keeps the title blurred while the scoreboard updates live.](docs/screenshots/room.png)
 
 ## Run a release
 
@@ -25,6 +25,8 @@ Start Reverb and the HTTP app in two terminals.
 ./blindtest
 ```
 
+When upgrading, run `./blindtest migrate` with the new version before starting it.
+
 On macOS, a browser download is quarantined and Gatekeeper refuses to start the unsigned binary. Clear the flag with `xattr -dr com.apple.quarantine .` in the extracted directory.
 
 ## Play
@@ -33,13 +35,14 @@ Open <http://127.0.0.1:8000> and join with a first name. Open it in a second bro
 
 <img src="docs/screenshots/join.png" alt="The join page, a single first-name field" width="420">
 
-Use **Enable audio** if the browser blocks autoplay. Guess the title, artist, or remix. The room accepts ordinary chat and these commands.
+Use **Enable audio** if the browser blocks autoplay. The header lists the players in the room, and the player in its corner shows the track position, blurs the title and artist until someone finds them, and shows the cover once revealed. Guess the title, artist, or remix. The room accepts ordinary chat and these commands.
 
 | Command | Effect |
 | --- | --- |
 | `/next [genre] [year]` | Start a new track. Genre matches a substring and a four-digit year selects its decade. No match falls back to the full catalog. |
 | `/ff` | Seek forward 30 seconds in each browser. |
 | `/clue` | Reveal roughly 20% of the characters and deduct 0.25 from the round’s score multiplier, floored at zero. |
+| `/artwork` | Show the cover embedded in the track’s ID3 tag. The first use in a round deducts 0.25 from the multiplier, as `/clue` does. A track without a cover leaves the score unchanged. |
 | `/giveup` | Reveal the answers and close scoring for the round. |
 | `/reset` | Reset all player scores. |
 
@@ -51,11 +54,11 @@ With your own collection, place ID3v2-tagged MP3s in `storage/app/music/` and ru
 
 Set `APP_URL` to the HTTP origin browsers use, `SERVER_HOST` and `REVERB_SERVER_HOST` to the listening addresses, such as `0.0.0.0`, `REVERB_HOST` to the address browsers use to reach Reverb, and `REVERB_APP_ALLOWED_ORIGINS` to the app hostname. The app reads these at startup, so restart both processes after a change. Replace the development Reverb credentials for shared use.
 
-Nicknames are claimable and the room’s broadcast channel is public, as in the original. The audio endpoint sends the original MP3 bytes, including any embedded tags. The app is designed for trusted groups.
+Nicknames are claimable and the room’s broadcast channel is public, as in the original. Only signed-in players can join the presence channel that lists who is in the room. The audio endpoint sends the original MP3 bytes, including any embedded tags and cover, so the blurred player and the cover’s cost keep the game fair rather than secret. The app is designed for trusted groups.
 
 ## Run behind a reverse proxy
 
-When nginx or another proxy terminates TLS in front of the game, set `TRUSTED_PROXIES` to the addresses or networks of every proxy a request passes through, comma-separated, such as `127.0.0.1` for an nginx on the same host. The game then believes their `X-Forwarded-*` headers, so track links use `https://` and rate limits count each player rather than the proxy. The game publishes events to the Reverb address in `REVERB_HOST`, `REVERB_PORT` and `REVERB_SCHEME`, which may stay local, such as `http://127.0.0.1:8080`. Set `REVERB_BROWSER_URL` to the origin browsers use instead, such as `https://blindtest.example.com`, and have the proxy forward WebSocket requests under `/app` to Reverb.
+When nginx or another proxy terminates TLS in front of the game, set `TRUSTED_PROXIES` to the addresses or networks of every proxy a request passes through, comma-separated, such as `127.0.0.1` for an nginx on the same host. The game then believes their `X-Forwarded-*` headers, so track links use `https://` and rate limits count each player rather than the proxy. The game publishes events to the Reverb address in `REVERB_HOST`, `REVERB_PORT` and `REVERB_SCHEME`, which may stay local, such as `http://127.0.0.1:8080`. Set `REVERB_BROWSER_URL` to the origin browsers use instead, such as `https://blindtest.example.com`, and have the proxy forward WebSocket requests under `/app` to Reverb. Browsers ask the app itself, at `/broadcasting/auth`, to join the presence channel.
 
 ## Bring an existing library across
 
@@ -64,6 +67,7 @@ With the PHP app quiesced, take a SQLite backup and place the backup at `storage
 ## Differences from the PHP version
 
 - The scoreboard stays on screen and updates live, instead of a score line in the chat log.
+- The room lists the connected players, shows a player with the answers found so far, and offers the cover as a clue with `/artwork`.
 - A year in `/next` selects only its decade. The PHP version also matched earlier decades.
 - Remix labels are removed as whole words, so a remix by "Dubfire" stays "Dubfire".
 - A word repeated in a guess earns credit once.

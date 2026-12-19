@@ -13,15 +13,54 @@
         <div id="app" class="container">
             <audio id="audioplayer" {% if url %}src="{{ url }}"{% endif %} autoplay></audio>
             <div id="chatroom" class="bg-black card mt-5 border-0 shadow-lg rounded-lg overflow-hidden">
-                <div class="p-4 pb-0">
+                <div class="p-4 pb-0 d-flex align-items-start gap-4">
 
-                    <h1 class="float-start">
-                        <span class="fa fa-music"></span> <strong>Blind</strong>test
-                    </h1>
+                    <div>
+                        <div class="d-flex align-items-baseline">
+                            <h1 class="mb-0">
+                                <span class="fa fa-music"></span> <strong>Blind</strong>test
+                            </h1>
 
-                    <p class="lead float-start pt-3 ps-2">
-                        Tune in, guess on
-                    </p>
+                            <p class="lead mb-0 ps-2">
+                                Tune in, guess on
+                            </p>
+                        </div>
+
+                        <p class="mt-2 mb-0 text-secondary" title="Players in the room" aria-label="Players in the room">
+                            <span class="fa fa-headphones me-1"></span>
+                            <span id="presence" class="d-inline-flex flex-wrap column-gap-2"></span>
+                        </p>
+                    </div>
+
+                    <div id="player" class="ms-auto d-flex align-items-center gap-3 bg-dark rounded-3 p-2 pe-3" aria-label="Now playing">
+
+                        <div id="playerArtwork" class="player-artwork rounded-2 d-flex align-items-center justify-content-center text-secondary">
+                            {% if artwork %}
+                                <img src="{{ artwork }}" alt="Cover art" class="rounded-2">
+                            {% else %}
+                                <span class="fa fa-compact-disc fa-2x"></span>
+                            {% endif %}
+                        </div>
+
+                        <div class="player-details">
+                            {# Unfound answers render as blurred placeholders, never as the answer itself. #}
+                            <div class="text-truncate fw-bold">
+                                <span id="playerName" data-placeholder="Title hidden"{% if not revealed.name %} class="hidden-answer"{% endif %}>{{ revealed.name if revealed.name else "Title hidden" }}</span>
+                                <span id="playerRemix">{% if revealed.remix %}({{ revealed.remix }}){% endif %}</span>
+                            </div>
+                            <div class="text-truncate">
+                                <span id="playerArtist" data-placeholder="Artist hidden"{% if not revealed.artist %} class="hidden-answer"{% endif %}>{{ revealed.artist if revealed.artist else "Artist hidden" }}</span>
+                            </div>
+                            <div id="playerProgress" class="progress mt-2" role="progressbar" aria-label="Track position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                                <div class="progress-bar bg-secondary"></div>
+                            </div>
+                            <div class="d-flex justify-content-between small text-secondary mt-1">
+                                <span id="playerElapsed">0:00</span>
+                                <span id="playerDuration">0:00</span>
+                            </div>
+                        </div>
+
+                    </div>
 
                 </div>
                 <div class="p-4 pt-0">
@@ -84,6 +123,13 @@
                         data-command="/clue"
                         title="Discloses random letters but lowers scorable points">
                             /clue
+                        </button>
+
+                        <button
+                        class="btn btn-outline-light command"
+                        data-command="/artwork"
+                        title="Shows the cover art but lowers scorable points">
+                            /artwork
                         </button>
 
                         <button

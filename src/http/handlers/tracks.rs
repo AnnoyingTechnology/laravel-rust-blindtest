@@ -1,5 +1,3 @@
-use std::path::{Component, Path};
-
 use laravel::axum::body::Body;
 use laravel::axum::http::{self, HeaderValue, header};
 use laravel::prelude::*;
@@ -15,17 +13,7 @@ pub fn signed_url(id: i64) -> laravel::Result<String> {
 pub async fn show(Params(id): Params<String>, request: Request) -> laravel::Result<Response> {
     let id = id.parse::<i64>().ok().or_abort(404)?;
     let track = Track::find(id).await?.or_abort(404)?;
-    let mut components = Path::new(&track.file).components();
-    laravel::abort_unless(
-        matches!(components.next(), Some(Component::Normal(_))) && components.next().is_none(),
-        404,
-    )?;
-
-    let path = crate::console::music_path().join(&track.file);
-    let is_file = tokio::fs::symlink_metadata(&path)
-        .await
-        .is_ok_and(|metadata| metadata.is_file());
-    laravel::abort_unless(is_file, 404)?;
+    let path = track.path().await.or_abort(404)?;
 
     let mut download = http::Request::new(Body::empty());
     *download.method_mut() = request.method().clone();

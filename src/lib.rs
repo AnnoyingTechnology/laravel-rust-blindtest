@@ -25,6 +25,9 @@ pub fn configure() -> ApplicationBuilder {
             auth.session::<models::Players>();
         })
         .with_routing(|routing, _| {
-            routing.web(routes::web::routes).health("/up");
+            routing
+                .web(routes::web::routes)
+                .channels(routes::channels::routes)
+                .health("/up");
         })
 }

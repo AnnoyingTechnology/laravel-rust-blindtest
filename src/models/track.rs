@@ -1,5 +1,10 @@
+use std::path::{Component, Path, PathBuf};
+
+use id3::Tag;
+use id3::frame::{Picture, PictureType};
 use laravel::db;
 use laravel::model::model;
+use serde::Serialize;
 
 #[model]
 pub struct Track {
@@ -14,7 +19,23 @@ pub struct Track {
     pub is_name_found: i64,
     pub is_artist_found: i64,
     pub is_remix_found: i64,
+    pub is_artwork_shown: i64,
     pub scoring_factor: f64,
+}
+
+/// The answers of the round that players found or gave up on. The others stay `None`, so a
+/// page built from this can't leak an answer still to guess.
+#[derive(Default, Serialize)]
+pub struct Revealed {
+    pub name: Option<String>,
+    pub artist: Option<String>,
+    pub remix: Option<String>,
+}
+
+/// A cover image embedded in a track's ID3 tag.
+pub struct Artwork {
+    pub content_type: &'static str,
+    pub data: Vec<u8>,
 }
 
 impl Track {
@@ -42,7 +63,7 @@ impl Track {
         let id = track.id;
         db::query!(
             "UPDATE tracks SET is_current = 0, is_name_found = 0, is_artist_found = 0,
-            is_remix_found = 0, scoring_factor = 1 WHERE is_current = 1"
+            is_remix_found = 0, is_artwork_shown = 0, scoring_factor = 1 WHERE is_current = 1"
         )
         .update()
         .await?;
@@ -65,5 +86,68 @@ impl Track {
         let mut counts: Vec<_> = counts.into_iter().collect();
         counts.sort_by_key(|&(_, count)| std::cmp::Reverse(count));
         Ok(counts.into_iter().take(15).map(|(name, _)| name).collect())
+    }
+
+    pub fn revealed(&self) -> Revealed {
+        let reveal = |found: i64, answer: Option<&str>| {
+            if found != 0 {
+                answer.map(str::to_owned)
+            } else {
+                None
+            }
+        };
+        Revealed {
+            name: reveal(self.is_name_found, Some(self.name.as_str())),
+            artist: reveal(self.is_artist_found, Some(self.artist.as_str())),
+            remix: reveal(self.is_remix_found, self.remix.as_deref()),
+        }
+    }
+
+    /// The track's MP3, when its stored name is a regular file directly in storage/app/music.
+    pub async fn path(&self) -> Option<PathBuf> {
+        let mut components = Path::new(&self.file).components();
+        if !matches!(components.next(), Some(Component::Normal(_))) || components.next().is_some() {
+            return None;
+        }
+        let path = crate::console::music_path().join(&self.file);
+        let metadata = tokio::fs::symlink_metadata(&path).await.ok()?;
+        metadata.is_file().then_some(path)
+    }
+
+    /// The front cover in the MP3's ID3 tag, or else its first picture, in a format browsers show.
+    pub async fn artwork(&self) -> laravel::Result<Option<Artwork>> {
+        let Some(path) = self.path().await else {
+            return Ok(None);
+        };
+        let artwork = laravel::task::spawn_blocking(move || {
+            // Keep the frames read before a malformed one, as music:scan does.
+            let tag = id3::partial_tag_ok(Tag::read_from_path(path)).ok()?;
+            let pictures: Vec<&Picture> = tag
+                .pictures()
+                .filter(|picture| image_type(&picture.mime_type).is_some())
+                .collect();
+            let picture = pictures
+                .iter()
+                .find(|picture| picture.picture_type == PictureType::CoverFront)
+                .or(pictures.first())?;
+            Some(Artwork {
+                content_type: image_type(&picture.mime_type)?,
+                data: picture.data.clone(),
+            })
+        })
+        .await?;
+        Ok(artwork)
+    }
+}
+
+/// The content type to serve a picture with. Other types, such as SVG, which can run scripts,
+/// are never served.
+fn image_type(mime_type: &str) -> Option<&'static str> {
+    match mime_type.to_ascii_lowercase().as_str() {
+        "image/jpeg" | "image/jpg" => Some("image/jpeg"),
+        "image/png" => Some("image/png"),
+        "image/gif" => Some("image/gif"),
+        "image/webp" => Some("image/webp"),
+        _ => None,
     }
 }

@@ -7,9 +7,17 @@ use crate::config::Echo;
 use crate::models::{Player, Track};
 
 pub async fn show(echo: Section<Echo>) -> laravel::Result<View> {
-    let url = Track::current()
-        .await?
+    let track = Track::current().await?;
+    let url = track
+        .as_ref()
         .map(|track| super::tracks::signed_url(track.id))
+        .transpose()?;
+    // The player widget shows only the answers found so far, so the page can't leak the others.
+    let revealed = track.as_ref().map(Track::revealed).unwrap_or_default();
+    let artwork = track
+        .as_ref()
+        .filter(|track| track.is_artwork_shown != 0)
+        .map(|track| super::artwork::signed_url(track.id))
         .transpose()?;
     let genres = Track::popular_genres().await?;
     let scores = Player::leaderboard().await?;
@@ -21,6 +29,6 @@ pub async fn show(echo: Section<Echo>) -> laravel::Result<View> {
     let reverb_endpoint = echo.url.clone().unwrap_or(publish_endpoint);
     Ok(view(
         "chat",
-        data! { url, genres, scores, reverb_key, reverb_endpoint },
+        data! { url, revealed, artwork, genres, scores, reverb_key, reverb_endpoint },
     ))
 }

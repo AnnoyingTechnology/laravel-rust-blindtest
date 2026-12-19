@@ -3,8 +3,11 @@ use laravel::str::Str;
 use rand::seq::{IteratorRandom, SliceRandom};
 use serde_json::{Value, json};
 
-use crate::http::handlers::tracks;
+use crate::http::handlers::{artwork, tracks};
 use crate::models::{Player, Track};
+
+/// What a clue, `/clue` or `/artwork`, takes off the round's score multiplier.
+const CLUE_COST: f64 = 0.25;
 
 #[derive(Default)]
 pub struct Room {
@@ -48,7 +51,7 @@ pub async fn play(message: &str, player: &Player, uuid: &str) -> laravel::Result
         let event = match message {
             "/ff" => ("track.fastforward", json!({})),
             "/clue" => {
-                let factor = (track.scoring_factor - 0.25).max(0.0);
+                let factor = (track.scoring_factor - CLUE_COST).max(0.0);
                 db::query!("UPDATE tracks SET scoring_factor = {factor} WHERE id = {id}")
                     .update().await?;
                 ("track.clues", json!({
@@ -56,6 +59,18 @@ pub async fn play(message: &str, player: &Player, uuid: &str) -> laravel::Result
                     "artist": clue(&track.artist),
                     "remix": track.remix.as_deref().filter(|value| !value.is_empty()).map(clue),
                 }))
+            }
+            "/artwork" => {
+                // The cover costs like a clue, once per round. Asking again shows it again.
+                if track.is_artwork_shown == 0 {
+                    if track.artwork().await?.is_none() {
+                        return Ok(vec![("room.notice", json!({ "message": "This track has no artwork." }))]);
+                    }
+                    let factor = (track.scoring_factor - CLUE_COST).max(0.0);
+                    db::query!("UPDATE tracks SET scoring_factor = {factor}, is_artwork_shown = 1
+                        WHERE id = {id}").update().await?;
+                }
+                ("track.artwork", json!({ "url": artwork::signed_url(id)? }))
             }
             "/giveup" => {
                 db::query!("UPDATE tracks SET is_name_found = 1, is_artist_found = 1, is_remix_found = 1
@@ -91,6 +106,12 @@ async fn guess(
         return Ok(vec![]);
     };
 
+    // Everyone may now see the answer, since nobody can score it again this round.
+    let text = match answer {
+        Answer::Name => track.name.as_str(),
+        Answer::Artist => track.artist.as_str(),
+        Answer::Remix => track.remix.as_deref().unwrap_or_default(),
+    };
     let id = track.id;
     let (name, artist, remix) = (
         i64::from(answer == Answer::Name),
@@ -113,7 +134,8 @@ async fn guess(
         (
             "track.found",
             json!({
-                "username": player.username, "found": answer.name(), "score": score, "uuid": uuid,
+                "username": player.username, "found": answer.name(), "answer": text,
+                "score": score, "uuid": uuid,
             }),
         ),
         (

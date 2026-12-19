@@ -35,6 +35,17 @@ export class TrackHandler {
         DOMHelper.scrollToBottom();
     }
 
+    handleArtwork(e) {
+        const container = DOMHelper.createElement('div', ['d-flex', 'justify-content-end', 'mb-2', 'me-2']);
+        const image = DOMHelper.createElement('img', ['artwork-clue', 'rounded', 'animate__animated', 'animate__fadeIn']);
+        image.src = e.url;
+        image.alt = 'Cover art';
+        container.appendChild(image);
+        DOMHelper.appendToMessages(container);
+        image.addEventListener('load', () => DOMHelper.scrollToBottom());
+        DOMHelper.scrollToBottom();
+    }
+
     handleTrackFound(e) {
         this.updateTrackFoundUI(e);
         DOMHelper.scrollToBottom();
