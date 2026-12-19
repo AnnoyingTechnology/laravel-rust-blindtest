@@ -105,9 +105,10 @@ fn read_song(path: &Path, file: String) -> Option<Song> {
         artist: artist.to_owned(),
         remix,
         // ID3v2.3 stores the year in TYER, ID3v2.4 in the TDRC recording date.
-        year: tag
-            .year()
-            .or_else(|| tag.date_recorded().map(|date| date.year)),
+        year: ["TYER", "TDRC"]
+            .into_iter()
+            .filter_map(|id| tag.get(id)?.content().text())
+            .find_map(year_in),
         // ID3v2.4 may list several genres; the PHP version kept the first.
         genre: tag
             .genres_parsed()
@@ -115,6 +116,15 @@ fn read_song(path: &Path, file: String) -> Option<Song> {
             .next()
             .map(|genre| genre.into_owned()),
     })
+}
+
+/// The year in a tag's year or date, which taggers fill freely: the first four-digit number, such
+/// as 2007 in "2007_www.example.com_" or 1995 in "1995-06-12". "0200" holds no year.
+fn year_in(text: &str) -> Option<i32> {
+    text.split(|c: char| !c.is_ascii_digit())
+        .filter(|digits| digits.len() == 4)
+        .filter_map(|digits| digits.parse().ok())
+        .find(|year| (1000..=9999).contains(year))
 }
 
 fn split_title(title: &str) -> (&str, Option<String>) {
@@ -141,7 +151,7 @@ fn split_title(title: &str) -> (&str, Option<String>) {
 mod tests {
     use id3::{Tag, TagLike, Timestamp, Version};
 
-    use super::read_song;
+    use super::{read_song, year_in};
 
     #[test]
     fn an_id3v24_tag_gives_its_recording_year_and_first_genre() {
@@ -170,5 +180,29 @@ mod tests {
         );
         assert_eq!(song.year, Some(1995));
         assert_eq!(song.genre.as_deref(), Some("House"));
+    }
+
+    #[test]
+    fn a_year_frame_gives_the_year_it_holds() {
+        let path = std::env::temp_dir().join(format!("blindtest-{}.mp3", uuid::Uuid::new_v4()));
+        std::fs::write(&path, b"").unwrap();
+        let mut tag = Tag::new();
+        tag.set_title("Night Dance");
+        tag.set_artist("Sun");
+        tag.set_text("TYER", "2007_www.example.com_");
+        tag.write_to_path(&path, Version::Id3v23).unwrap();
+
+        let song = read_song(&path, "night.mp3".into());
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(song.expect("a readable tag").year, Some(2007));
+    }
+
+    #[test]
+    fn a_year_is_the_first_four_digit_number() {
+        assert_eq!(year_in("1995-06-12"), Some(1995));
+        assert_eq!(year_in("(c) 1999, 2004 remaster"), Some(1999));
+        assert_eq!(year_in("0200"), None);
+        assert_eq!(year_in("98"), None);
+        assert_eq!(year_in("19955"), None);
     }
 }
