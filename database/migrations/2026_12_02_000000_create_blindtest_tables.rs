@@ -1,6 +1,6 @@
-use laravel::db::{AnyTransaction, query};
+use laravel::db::{Transaction, query};
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     // The PHP tables have the same columns. A copied database keeps its library and scores.
     query!(tx, "CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -27,6 +27,11 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         created_at DATETIME,
         updated_at DATETIME
     )").statement().await?;
+
+    // PHP stored the points earned, such as 0.75 after a clue, in the found flags.
+    query!(tx, "UPDATE tracks
+        SET is_name_found = is_name_found <> 0, is_artist_found = is_artist_found <> 0,
+            is_remix_found = is_remix_found <> 0").update().await?;
 
     query!(tx, "UPDATE tracks
         SET is_current = 0, is_name_found = 0, is_artist_found = 0, is_remix_found = 0,

@@ -5,6 +5,8 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Blindtest</title>
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <meta name="reverb-key" content="{{ reverb_key }}">
+        <meta name="reverb-endpoint" content="{{ reverb_endpoint }}">
         {{ vite("resources/css/app.scss", "resources/js/app.js") }}
     </head>
     <body class="bg-dark">

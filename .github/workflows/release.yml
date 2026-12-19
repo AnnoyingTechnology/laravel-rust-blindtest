@@ -1,0 +1,96 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          # Building on Ubuntu 22.04 lets the Linux binaries run on glibc 2.35 or later.
+          - { platform: x86_64-linux, runner: ubuntu-22.04 }
+          - { platform: aarch64-linux, runner: ubuntu-22.04-arm }
+          - { platform: aarch64-macos, runner: macos-latest }
+    runs-on: ${{ matrix.runner }}
+    env:
+      ARCHIVE: blindtest-${{ github.ref_name }}-${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches the Cargo.toml version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match Cargo.toml version $version"
+            exit 1
+          fi
+
+      - name: Install the Rust version named in Cargo.toml
+        run: |
+          toolchain=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
+          rustup toolchain install "$toolchain" --profile minimal
+          rustup default "$toolchain"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - run: npm ci
+      - run: npm run build
+
+      - name: Package the binary with the files it reads at runtime
+        env:
+          # Keeps macOS tar from adding ._ metadata files to the archive.
+          COPYFILE_DISABLE: 1
+        run: |
+          mkdir -p "$ARCHIVE/resources" "$ARCHIVE/storage/app/music"
+          cp target/release/blindtest .env.example README.md LICENSE "$ARCHIVE/"
+          cp -R public demo "$ARCHIVE/"
+          cp -R resources/views "$ARCHIVE/resources/"
+          tar -czf "$ARCHIVE.tar.gz" "$ARCHIVE"
+
+      - name: Check that the extracted archive sets up a game
+        run: |
+          mkdir smoke
+          tar -xzf "$ARCHIVE.tar.gz" -C smoke
+          cd "smoke/$ARCHIVE"
+          cp .env.example .env
+          ./blindtest key:generate
+          ./blindtest migrate
+          ./blindtest music:scan --demo
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.platform }}
+          path: ${{ env.ARCHIVE }}.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+
+      - run: sha256sum blindtest-*.tar.gz > SHA256SUMS
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" blindtest-*.tar.gz SHA256SUMS
+          --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes

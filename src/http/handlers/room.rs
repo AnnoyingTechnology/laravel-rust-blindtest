@@ -1,3 +1,4 @@
+use laravel::config::broadcasting::ConnectionConfig;
 use laravel::prelude::*;
 use laravel::view::View;
 
@@ -10,5 +11,15 @@ pub async fn show() -> laravel::Result<View> {
         .transpose()?;
     let genres = Track::popular_genres().await?;
     let scores = Player::leaderboard().await?;
-    Ok(view("chat", data! { url, genres, scores }))
+    // Browsers connect to the Reverb server the app publishes to, read at runtime so a
+    // prebuilt asset bundle works with any REVERB_HOST, REVERB_PORT, and REVERB_SCHEME.
+    let (reverb_key, reverb_endpoint) =
+        match laravel::config().broadcasting.connections.get("reverb") {
+            Some(ConnectionConfig::Reverb(reverb)) => (reverb.key.clone(), reverb.endpoint.clone()),
+            _ => Default::default(),
+        };
+    Ok(view(
+        "chat",
+        data! { url, genres, scores, reverb_key, reverb_endpoint },
+    ))
 }

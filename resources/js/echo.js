@@ -3,12 +3,18 @@ import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 window.Pusher = Pusher;
 
+// The server renders its Reverb settings into the page, so the built bundle has none baked in.
+const setting = (name) => document.querySelector(`meta[name="${name}"]`).content;
+const endpoint = new URL(setting('reverb-endpoint'));
+const tls = endpoint.protocol === 'https:';
+const port = Number(endpoint.port) || (tls ? 443 : 80);
+
 window.Echo = new Echo({
     broadcaster: 'reverb',
-    key: import.meta.env.VITE_REVERB_APP_KEY,
-    wsHost: import.meta.env.VITE_REVERB_HOST,
-    wsPort: import.meta.env.VITE_REVERB_PORT ?? 80,
-    wssPort: import.meta.env.VITE_REVERB_PORT ?? 443,
-    forceTLS: (import.meta.env.VITE_REVERB_SCHEME ?? 'https') === 'https',
+    key: setting('reverb-key'),
+    wsHost: endpoint.hostname,
+    wsPort: port,
+    wssPort: port,
+    forceTLS: tls,
     enabledTransports: ['ws', 'wss'],
 });

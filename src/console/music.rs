@@ -90,7 +90,8 @@ fn read_library(directory: &Path) -> laravel::Result<(Vec<Song>, Vec<String>)> {
 }
 
 fn read_song(path: &Path, file: String) -> Option<Song> {
-    let tag = Tag::read_from_path(path).ok()?;
+    // Keep the frames read before a malformed one, as getID3 did for the PHP version.
+    let tag = id3::partial_tag_ok(Tag::read_from_path(path)).ok()?;
     let (name, remix) = split_title(tag.title()?.trim());
     let artist = tag.artist()?.trim();
     if name.is_empty() || artist.is_empty() {
@@ -101,8 +102,16 @@ fn read_song(path: &Path, file: String) -> Option<Song> {
         name: name.to_owned(),
         artist: artist.to_owned(),
         remix,
-        year: tag.year(),
-        genre: tag.genre_parsed().map(|genre| genre.into_owned()),
+        // ID3v2.3 stores the year in TYER, ID3v2.4 in the TDRC recording date.
+        year: tag
+            .year()
+            .or_else(|| tag.date_recorded().map(|date| date.year)),
+        // ID3v2.4 may list several genres; the PHP version kept the first.
+        genre: tag
+            .genres_parsed()
+            .into_iter()
+            .next()
+            .map(|genre| genre.into_owned()),
     })
 }
 
@@ -124,4 +133,40 @@ fn split_title(title: &str) -> (&str, Option<String>) {
     let mix = MIX_WORDS.replace_all(mix, "");
     let author = mix.trim();
     (name.trim(), (!author.is_empty()).then(|| author.to_owned()))
+}
+
+#[cfg(test)]
+mod tests {
+    use id3::{Tag, TagLike, Timestamp, Version};
+
+    use super::read_song;
+
+    #[test]
+    fn an_id3v24_tag_gives_its_recording_year_and_first_genre() {
+        let path = std::env::temp_dir().join(format!("blindtest-{}.mp3", uuid::Uuid::new_v4()));
+        std::fs::write(&path, b"").unwrap();
+        let mut tag = Tag::new();
+        tag.set_title("Night Dance (Moon Remix)");
+        tag.set_artist("Sun");
+        tag.set_date_recorded(Timestamp {
+            year: 1995,
+            month: Some(6),
+            day: None,
+            hour: None,
+            minute: None,
+            second: None,
+        });
+        tag.set_genre("House\0Techno");
+        tag.write_to_path(&path, Version::Id3v24).unwrap();
+
+        let song = read_song(&path, "night.mp3".into());
+        std::fs::remove_file(&path).unwrap();
+        let song = song.expect("a readable tag");
+        assert_eq!(
+            (song.name.as_str(), song.remix.as_deref()),
+            ("Night Dance", Some("Moon"))
+        );
+        assert_eq!(song.year, Some(1995));
+        assert_eq!(song.genre.as_deref(), Some("House"));
+    }
 }

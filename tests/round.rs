@@ -27,6 +27,12 @@ async fn two_players_share_the_round_and_each_answer_is_awarded_once(
     alice.assert_redirect_to("/chat");
     let bob = app.post("/chat/login").form([("username", "Bob")]).await;
     bob.assert_redirect_to("/chat");
+    app.get("/chat")
+        .with_cookies_from(&alice)
+        .await
+        .assert_ok()
+        .assert_see(r#"<meta name="reverb-key" content="test-key">"#)
+        .assert_see(r#"<meta name="reverb-endpoint" content="https://game.test:6001">"#);
 
     for (session, message) in [
         (&alice, "/next 2007 house"),
