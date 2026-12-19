@@ -16,7 +16,8 @@
             <audio id="audioplayer" {% if url %}src="{{ url }}"{% endif %} autoplay></audio>
             <div class="d-flex align-items-start gap-4">
 
-                <div class="d-flex align-items-baseline">
+                {# Never wraps: the players and notices beside it give way instead. #}
+                <div class="d-flex align-items-baseline flex-shrink-0">
                     <h1 class="mb-0">
                         <span class="fa fa-music"></span> <strong>Blind</strong>test
                     </h1>
